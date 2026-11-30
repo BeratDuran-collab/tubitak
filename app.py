@@ -16,6 +16,7 @@ PROJECT_TITLE = "Spektral Nabız"
 PROJECT_SUBTITLE = "TÜBİTAK 2204-A EKG Sinyal Analizi ve Frekans Stüdyosu"
 FIREBASE_DB_URL = "https://spektral-nabiz-default-rtdb.europe-west1.firebasedatabase.app"
 DEFAULT_GROUP_ID = "grup1"
+STALE_DATA_SECONDS = 15
 
 TEAM_MEMBERS_TEXT = "Spektral Nabız Proje Ekibi"
 ADVISOR_TEACHER_TEXT = "Danışman Öğretmen: [Danışman Öğretmen Adı Soyadı]"
@@ -107,10 +108,14 @@ if "auto_sync" not in st.session_state:
     st.session_state.auto_sync = True
 if "poll_interval" not in st.session_state:
     st.session_state.poll_interval = 2
+if "use_test_signal" not in st.session_state:
+    st.session_state.use_test_signal = False
 if "last_payload" not in st.session_state:
     st.session_state.last_payload = None
 if "last_fetch_time" not in st.session_state:
     st.session_state.last_fetch_time = None
+if "last_fetch_epoch" not in st.session_state:
+    st.session_state.last_fetch_epoch = None
 if "connection_status" not in st.session_state:
     st.session_state.connection_status = "Bağlantı bekleniyor"
 if "history_records" not in st.session_state:
@@ -118,7 +123,7 @@ if "history_records" not in st.session_state:
 
 
 # ==============================================================================
-# 2. TASARIM (BEYAZ ZEMİN, MOR YUVARLATILMIŞ KARTLAR, MONOKROM ÇİZGİ SİMGELER)
+# 2. TASARIM (BEYAZ ZEMİN, MOR YUVARLATILMIŞ KARTLAR, GÖLGELER, MONOKROM SVG)
 # ==============================================================================
 def apply_theme_css(theme_mode: str) -> None:
     if theme_mode == "Koyu":
@@ -272,7 +277,7 @@ def apply_theme_css(theme_mode: str) -> None:
 
 
 # ==============================================================================
-# 3. FİREBASE VERİ ÇEKME VE SİNYAL İŞLEME FONKSİYONLARI
+# 3. FİREBASE VERİ ÇEKME, KALİTE KONTROLÜ VE SİNYAL İŞLEME
 # ==============================================================================
 def sanitize_group_id(raw_id: str) -> str:
     cleaned = "".join(ch for ch in raw_id.strip().lower() if ch.isalnum() or ch in ("_", "-"))
@@ -283,45 +288,89 @@ def parse_samples(samples_raw: Any) -> np.ndarray:
     if samples_raw is None:
         return np.array([], dtype=float)
     if isinstance(samples_raw, list):
-        vals = [float(x) for x in samples_raw if isinstance(x, (int, float, str)) and str(x).strip() != ""]
+        vals: List[float] = []
+        for x in samples_raw:
+            if isinstance(x, (int, float)):
+                if np.isfinite(x):
+                    vals.append(float(x))
+            elif isinstance(x, str) and x.strip() != "":
+                try:
+                    num = float(x.strip())
+                    if np.isfinite(num):
+                        vals.append(num)
+                except ValueError:
+                    continue
         return np.array(vals, dtype=float)
     if isinstance(samples_raw, str):
         parts = [p.strip() for p in samples_raw.replace(";", ",").split(",") if p.strip()]
         vals = []
         for p in parts:
             try:
-                vals.append(float(p))
+                num = float(p)
+                if np.isfinite(num):
+                    vals.append(num)
             except ValueError:
                 continue
         return np.array(vals, dtype=float)
     return np.array([], dtype=float)
 
 
-def fetch_group_data(db_url: str, group_id: str) -> Tuple[Optional[Dict[str, Any]], str]:
+def generate_test_ecg_payload(fs: float = 100.0, duration_sec: float = 4.0) -> Dict[str, Any]:
+    t = np.arange(0, duration_sec, 1.0 / fs)
+    heart_rate_hz = 1.2  # ~72 BPM
+    phase = (t * heart_rate_hz) % 1.0
+    # Basit P-QRS-T benzeri sentetik prototip dalgası
+    p_wave = 0.15 * np.exp(-((phase - 0.18) / 0.035) ** 2)
+    q_wave = -0.22 * np.exp(-((phase - 0.28) / 0.012) ** 2)
+    r_wave = 1.35 * np.exp(-((phase - 0.30) / 0.015) ** 2)
+    s_wave = -0.30 * np.exp(-((phase - 0.32) / 0.012) ** 2)
+    t_wave = 0.32 * np.exp(-((phase - 0.52) / 0.055) ** 2)
+    noise = np.random.normal(0, 0.03, size=len(t))
+    ecg = 2048.0 + 700.0 * (p_wave + q_wave + r_wave + s_wave + t_wave + noise)
+    return {"samples": ecg.tolist(), "fs": fs, "timestamp": int(time.time()), "source": "test_mode"}
+
+
+def fetch_group_data(db_url: str, group_id: str) -> Tuple[Optional[Dict[str, Any]], str, bool]:
     clean_url = db_url.strip().rstrip("/")
     clean_group = sanitize_group_id(group_id)
     endpoint = f"{clean_url}/gruplar/{clean_group}.json"
     try:
-        resp = requests.get(endpoint, timeout=6)
+        resp = requests.get(endpoint, timeout=5)
         if resp.status_code != 200:
-            return None, f"HTTP {resp.status_code} yanıtı alındı"
+            return None, f"HTTP {resp.status_code} yanıtı", False
         data = resp.json()
         if not isinstance(data, dict) or len(data) == 0:
-            return None, f"'{clean_group}' grubunda henüz veri yok"
-        return data, "Bağlantı aktif — Canlı veri alındı"
+            return None, f"'{clean_group}' grubunda veri bekleniyor", False
+        return data, "Canlı Firebase bağlantısı aktif", True
     except requests.RequestException as exc:
-        return None, f"Bağlantı hatası: {exc}"
+        return None, f"Bağlantı hatası ({exc.__class__.__name__})", False
+
+
+def assess_signal_quality(samples: np.ndarray) -> Tuple[str, bool]:
+    if samples.size < 10:
+        return "Yetersiz Örnek", False
+    std_val = float(np.std(samples))
+    if std_val < 1e-4:
+        return "Düz Sinyal / Sensör Temassızlığı", False
+    # ADC doygunluk kontrolü (0 veya 4095'te uzun süreli takılma)
+    saturated_ratio = float(np.mean((samples <= 2.0) | (samples >= 4093.0)))
+    if saturated_ratio > 0.65:
+        return "ADC Doygunluk Uyarısı", False
+    return "İyi", True
 
 
 def analyze_ecg_signal(samples: np.ndarray, sampling_rate_hz: float = 100.0) -> Dict[str, Any]:
-    if samples.size < 10:
+    quality_label, is_valid = assess_signal_quality(samples)
+    if not is_valid:
         return {
             "bpm": 0.0,
             "sdnn_ms": 0.0,
             "rmssd_ms": 0.0,
             "filtered": samples,
             "recommended_hz": 432,
-            "state_label": "Veri Bekleniyor",
+            "state_label": quality_label,
+            "quality": quality_label,
+            "is_valid": False,
         }
 
     centered = samples - np.mean(samples)
@@ -381,10 +430,14 @@ def analyze_ecg_signal(samples: np.ndarray, sampling_rate_hz: float = 100.0) -> 
         "filtered": filtered,
         "recommended_hz": rec_hz,
         "state_label": state_label,
+        "quality": quality_label,
+        "is_valid": True,
     }
 
 
 def record_history_snapshot(group_id: str, metrics: Dict[str, Any], stimulus: str) -> None:
+    if not metrics.get("is_valid", False):
+        return
     now_str = datetime.now().strftime("%H:%M:%S")
     history = st.session_state.history_records
     if history and history[-1]["Saat"] == now_str and history[-1]["Grup"] == group_id:
@@ -397,16 +450,17 @@ def record_history_snapshot(group_id: str, metrics: Dict[str, Any], stimulus: st
             "BPM": metrics["bpm"],
             "SDNN (ms)": metrics["sdnn_ms"],
             "RMSSD (ms)": metrics["rmssd_ms"],
+            "Sinyal Kalitesi": metrics["quality"],
             "Önerilen Frekans": f"{metrics['recommended_hz']} Hz",
             "Durum": metrics["state_label"],
         }
     )
-    if len(history) > 100:
-        st.session_state.history_records = history[-100:]
+    if len(history) > 150:
+        st.session_state.history_records = history[-150:]
 
 
 # ==============================================================================
-# 4. SOL PENCERE (SIDEBAR) — TEK RENKLİ ÇİZGİ SİMGELİ (SVG) MENÜ
+# 4. SOL PENCERE (SIDEBAR) — EMOJİSİZ, MONOKROM ÇİZGİ SVG MENÜ
 # ==============================================================================
 with st.sidebar:
     if os.path.exists("logo.png"):
@@ -496,7 +550,7 @@ if menu_page == "Analiz":
         st.markdown('<div class="sn-card">', unsafe_allow_html=True)
         st.markdown("### Grup Bağlantısı & Otomasyon")
         st.markdown(
-            '<p class="sn-muted">Manuel dosya yükleme yerine ESP32\'nin yazacağı ortak <b>Grup Kimliği</b> ile canlı veri çekilir.</p>',
+            '<p class="sn-muted">ESP32\'nin Wi-Fi üzerinden yazacağı ortak <b>Grup Kimliği</b> ile canlı veri çekilir.</p>',
             unsafe_allow_html=True,
         )
 
@@ -530,14 +584,34 @@ if menu_page == "Analiz":
             value=int(st.session_state.poll_interval),
         )
 
-        payload, status_msg = fetch_group_data(st.session_state.db_url, st.session_state.group_id)
+        st.session_state.use_test_signal = st.toggle(
+            "Test Sinyali Modu (Cihaz Yokken)",
+            value=st.session_state.use_test_signal,
+            help="Canlı Firebase verisi geldiğinde otomatik devre dışı kalır.",
+        )
+
+        payload, status_msg, live_ok = fetch_group_data(st.session_state.db_url, st.session_state.group_id)
         st.session_state.connection_status = status_msg
-        if payload is not None:
+
+        if live_ok and payload is not None:
             st.session_state.last_payload = payload
             st.session_state.last_fetch_time = datetime.now().strftime("%H:%M:%S")
+            st.session_state.last_fetch_epoch = time.time()
+            if st.session_state.use_test_signal:
+                st.session_state.use_test_signal = False
+        elif st.session_state.use_test_signal:
+            st.session_state.last_payload = generate_test_ecg_payload()
+            st.session_state.last_fetch_time = datetime.now().strftime("%H:%M:%S")
+            st.session_state.last_fetch_epoch = time.time()
 
         if manual_pull:
             st.toast(f"{st.session_state.group_id} grubu kontrol edildi: {status_msg}")
+
+        stale_warning = ""
+        if st.session_state.last_fetch_epoch is not None and not st.session_state.use_test_signal:
+            age_sec = time.time() - st.session_state.last_fetch_epoch
+            if age_sec > STALE_DATA_SECONDS:
+                stale_warning = f"<br><span style='color:#b45309; font-weight:700;'>Uyarı: Son canlı veri {int(age_sec)} sn önce alındı.</span>"
 
         st.markdown(
             f"""
@@ -545,6 +619,7 @@ if menu_page == "Analiz":
                 <b>Hedef Yol:</b> <code>/gruplar/{st.session_state.group_id}</code><br>
                 <b>Bağlantı Durumu:</b> {st.session_state.connection_status}<br>
                 <b>Son Güncelleme:</b> {st.session_state.last_fetch_time or "Henüz yok"}
+                {stale_warning}
             </div>
             """,
             unsafe_allow_html=True,
@@ -557,14 +632,18 @@ if menu_page == "Analiz":
 
         active_payload = st.session_state.last_payload or {}
         samples = parse_samples(active_payload.get("samples"))
-        fs = float(active_payload.get("fs", 100.0) or 100.0)
+        fs_raw = active_payload.get("fs", 100.0)
+        try:
+            fs = float(fs_raw) if fs_raw is not None and float(fs_raw) > 0 else 100.0
+        except (ValueError, TypeError):
+            fs = 100.0
 
         metrics = analyze_ecg_signal(samples, sampling_rate_hz=fs)
         signal_to_plot = metrics["filtered"] if len(metrics["filtered"]) > 0 else samples
 
         if len(signal_to_plot) > 0:
             record_history_snapshot(st.session_state.group_id, metrics, stimulus_label)
-            t_axis = np.arange(len(signal_to_plot)) / max(fs, 1.0)
+            t_axis = np.arange(len(signal_to_plot)) / fs
             fig = go.Figure()
             fig.add_trace(
                 go.Scatter(
@@ -586,6 +665,8 @@ if menu_page == "Analiz":
                 showlegend=False,
             )
             st.plotly_chart(fig, use_container_width=True)
+            if not metrics["is_valid"]:
+                st.warning(f"Sinyal Kalitesi Uyarısı: {metrics['quality']}. Elektrot temasını ve bağlantıyı kontrol edin.")
         else:
             st.info(
                 f"`/gruplar/{st.session_state.group_id}` yolunda henüz örneklenmiş (`samples`) EKG verisi görünmüyor. "
@@ -607,7 +688,7 @@ if menu_page == "Analiz":
             <span class="sn-badge">FREKANS ÖNERİ MOTORU</span>
             <h3 style="margin:4px 0;">{pl['title']}</h3>
             <p class="sn-muted" style="margin-bottom:10px;">
-                <b>Sinyal Durumu:</b> {metrics['state_label']} — {pl['desc']}
+                <b>Sinyal Durumu:</b> {metrics['state_label']} (Kalite: {metrics['quality']}) — {pl['desc']}
             </p>
             <a href="{pl['url']}" target="_blank" style="color:#7c3aed; font-weight:700; text-decoration:none;">
                 YouTube {rec_hz} Hz Çalma Listesini Aç
@@ -648,14 +729,20 @@ elif menu_page == "Geçmiş / Raporlar":
         df_hist = pd.DataFrame(st.session_state.history_records)
         st.dataframe(df_hist, use_container_width=True)
         csv_bytes = df_hist.to_csv(index=False).encode("utf-8")
-        st.download_button(
-            "Raporu CSV Olarak İndir",
-            data=csv_bytes,
-            file_name=f"spektral_nabiz_{st.session_state.group_id}.csv",
-            mime="text/csv",
-        )
+        c_dl, c_clr = st.columns([1.5, 1.5])
+        with c_dl:
+            st.download_button(
+                "Raporu CSV Olarak İndir",
+                data=csv_bytes,
+                file_name=f"spektral_nabiz_{st.session_state.group_id}.csv",
+                mime="text/csv",
+            )
+        with c_clr:
+            if st.button("Geçmiş Kayıtlarını Temizle"):
+                st.session_state.history_records = []
+                st.rerun()
     else:
-        st.info("Henüz kaydedilmiş ölçüm kaydı bulunmuyor. Analiz ekranında canlı veri geldiğinde kayıtlar burada birikir.")
+        st.info("Henüz kaydedilmiş ölçüm kaydı bulunmuyor. Analiz ekranında geçerli canlı veri geldiğinde kayıtlar burada birikir.")
     st.markdown("</div>", unsafe_allow_html=True)
 
 elif menu_page == "Donanım & Ön İşleme":
@@ -664,7 +751,7 @@ elif menu_page == "Donanım & Ön İşleme":
     st.markdown(
         """
         * **Mikrodenetleyici & Bağlantı:** ESP32 (Wi-Fi) üzerinden JSON formatında örnek dizisini doğrudan `https://spektral-nabiz-default-rtdb.europe-west1.firebasedatabase.app/gruplar/<grup_id>.json` adresine aktarır.
-        * **Ön İşleme Adımları:** Ortalama (DC) kayması giderme, yumuşatma filtresi, tepe (R-peak) tespiti, RR aralıklarından **BPM**, **SDNN** ve **RMSSD** hesaplama.
+        * **Kalite ve Ön İşleme Adımları:** Sensör temassızlık ve ADC doygunluk kontrolü, ortalama (DC) kayması giderme, yumuşatma filtresi, tepe (R-peak) tespiti, RR aralıklarından **BPM**, **SDNN** ve **RMSSD** hesaplama.
         * **Grup Yalıtımı:** Her deney veya jüri masası ayrı bir `grup_id` kullanarak veri çakışmasını önler.
         """
     )
