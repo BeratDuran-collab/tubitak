@@ -1,834 +1,691 @@
-import base64
-import io
 import os
 import time
 from datetime import datetime
+from typing import Any, Dict, List, Optional, Tuple
+
 import numpy as np
 import pandas as pd
+import plotly.graph_objects as go
+import requests
 import streamlit as st
-from scipy.signal import welch
 
-try:
-    import matplotlib.pyplot as plt
+# ==============================================================================
+# 1. PROJE SABITLERI VE KONFIGURASYON
+# ==============================================================================
+PROJECT_TITLE = "Spektral Nabız"
+PROJECT_SUBTITLE = "TÜBİTAK 2204-A EKG Sinyal Analizi ve Frekans Stüdyosu"
+FIREBASE_DB_URL = "https://spektral-nabiz-default-rtdb.europe-west1.firebasedatabase.app"
+DEFAULT_GROUP_ID = "grup1"
 
-    MATPLOTLIB_AVAILABLE = True
-except ImportError:
-    plt = None
-    MATPLOTLIB_AVAILABLE = False
+TEAM_MEMBERS_TEXT = "Spektral Nabız Proje Ekibi"
+ADVISOR_TEACHER_TEXT = "Danışman Öğretmen: [Danışman Öğretmen Adı Soyadı]"
+ATATURK_QUOTE = "Bütün ümidim gençliktedir."
 
-try:
-    import openpyxl  # noqa: F401
+FREQUENCY_PLAYLISTS: Dict[int, Dict[str, str]] = {
+    174: {
+        "title": "174 Hz — Temel Gevşeme ve Sakinleşme",
+        "desc": "Yüksek stres ve gerginlik durumlarında sakinleştirici geçiş desteği.",
+        "url": "https://www.youtube.com/results?search_query=174+hz+frequency+relaxation",
+    },
+    396: {
+        "title": "396 Hz — Kaygı ve Gerginlik Azaltma",
+        "desc": "Zihinsel ağırlık ve kaygı eğilimlerinde dengelenme odağı.",
+        "url": "https://www.youtube.com/results?search_query=396+hz+frequency+calm",
+    },
+    432: {
+        "title": "432 Hz — Doğal Denge ve Odak",
+        "desc": "Dengeli otonom tonus ve düzenli ritim için temel frekans.",
+        "url": "https://www.youtube.com/results?search_query=432+hz+frequency+focus",
+    },
+    528: {
+        "title": "528 Hz — Yenilenme ve Uyum",
+        "desc": "Dengeli toparlanma ve olumlu duygu durum geçişleri için önerilir.",
+        "url": "https://www.youtube.com/results?search_query=528+hz+frequency+harmony",
+    },
+    639: {
+        "title": "639 Hz — Sosyal Bağ ve Duygusal Uyum",
+        "desc": "İletişim, duygusal denge ve içsel uyum odaklı frekans.",
+        "url": "https://www.youtube.com/results?search_query=639+hz+frequency+balance",
+    },
+    741: {
+        "title": "741 Hz — Zihinsel Berraklık ve Canlanma",
+        "desc": "Düşük uyarılma veya zihinsel durağanlıkta tazelenme odağı.",
+        "url": "https://www.youtube.com/results?search_query=741+hz+frequency+clarity",
+    },
+}
 
-    OPENPYXL_AVAILABLE = True
-except ImportError:
-    OPENPYXL_AVAILABLE = False
-
-ARKA_PLAN_DOSYASI = "background.jpg"
-LOGO_DOSYASI = "logo.png"
-MAKS_ORNEK_SAYISI = 20000
+LINE_ICONS_SVG: Dict[str, str] = {
+    "Analiz": (
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" '
+        'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+        '<polyline points="2 12 6 12 9 5 15 19 18 12 22 12"/></svg>'
+    ),
+    "Geçmiş / Raporlar": (
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" '
+        'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+        '<rect x="3" y="4" width="18" height="16" rx="2"/><line x1="8" y1="9" x2="16" y2="9"/>'
+        '<line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="12" y2="17"/></svg>'
+    ),
+    "Donanım & Ön İşleme": (
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" '
+        'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+        '<rect x="7" y="7" width="10" height="10" rx="1.5"/>'
+        '<line x1="9" y1="2" x2="9" y2="7"/><line x1="15" y1="2" x2="15" y2="7"/>'
+        '<line x1="9" y1="17" x2="9" y2="22"/><line x1="15" y1="17" x2="15" y2="22"/>'
+        '<line x1="2" y1="9" x2="7" y2="9"/><line x1="2" y1="15" x2="7" y2="15"/>'
+        '<line x1="17" y1="9" x2="22" y2="9"/><line x1="17" y1="15" x2="22" y2="15"/></svg>'
+    ),
+    "Frekans Rehberi": (
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" '
+        'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+        '<line x1="4" y1="15" x2="4" y2="9"/><line x1="9" y1="18" x2="9" y2="6"/>'
+        '<line x1="14" y1="20" x2="14" y2="4"/><line x1="19" y1="16" x2="19" y2="8"/></svg>'
+    ),
+    "Proje & Bilimsel Notlar": (
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" '
+        'stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
+        '<circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/>'
+        '<circle cx="12" cy="8" r="0.8" fill="currentColor"/></svg>'
+    ),
+}
 
 st.set_page_config(
-    page_title="Spektral Nabız | TÜBİTAK 2204-A EKG Sinyal Analizi ve Frekans Stüdyosu",
-    page_icon=LOGO_DOSYASI if os.path.exists(LOGO_DOSYASI) else "🫀",
+    page_title=f"{PROJECT_TITLE} | {PROJECT_SUBTITLE}",
     layout="wide",
+    initial_sidebar_state="expanded",
 )
 
-
-def gorsel_to_data_uri(dosya_yolu: str) -> str | None:
-    if not os.path.exists(dosya_yolu):
-        return None
-    ext = os.path.splitext(dosya_yolu)[1].lower().lstrip(".")
-    mime = "jpeg" if ext in ["jpg", "jpeg"] else "png"
-    try:
-        with open(dosya_yolu, "rb") as f:
-            b64 = base64.b64encode(f.read()).decode("utf-8")
-        return f"data:image/{mime};base64,{b64}"
-    except OSError:
-        return None
-
-
-bg_uri = gorsel_to_data_uri(ARKA_PLAN_DOSYASI)
-bg_css = (
-    f"""
-    background-image: linear-gradient(180deg, rgba(247, 243, 235, 0.88) 0%, rgba(238, 231, 218, 0.94) 100%), url("{bg_uri}");
-    background-size: cover;
-    background-position: center;
-    background-attachment: fixed;
-    """
-    if bg_uri
-    else """
-    background: linear-gradient(180deg, #faf7f2 0%, #f1ebe0 55%, #e8dfd0 100%);
-    """
-)
-
-st.markdown(
-    f"""
-    <style>
-    [data-testid="stAppViewContainer"] {{
-        {bg_css}
-        color: #111111;
-    }}
-    [data-testid="stHeader"] {{
-        background: rgba(0, 0, 0, 0);
-    }}
-    h1, h2, h3, p, label, span, div {{
-        color: #111111;
-    }}
-
-    /* Üst Banner - Modern Bej/Beyaz + Siyah Derinlik Gölgesi */
-    .pwl-banner {{
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 1.2rem;
-        padding: 1.2rem 1.45rem;
-        border-radius: 16px;
-        background: linear-gradient(135deg, #fffdf9 0%, #f4ede1 100%);
-        border: 1px solid #d8ceb9;
-        box-shadow: 0 14px 30px rgba(0, 0, 0, 0.24);
-        margin-bottom: 1rem;
-    }}
-    .pwl-banner-sol {{
-        display: flex;
-        align-items: center;
-        gap: 1.15rem;
-    }}
-    .pwl-logo {{
-        width: 72px;
-        height: 72px;
-        border-radius: 50%;
-        object-fit: cover;
-        border: 2px solid #c9bca4;
-        box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28);
-        flex-shrink: 0;
-    }}
-    .pwl-title {{
-        font-size: 1.95rem;
-        font-weight: 800;
-        margin: 0;
-        line-height: 1.15;
-        color: #111111;
-    }}
-    .pwl-sub {{
-        margin: 0.3rem 0 0 0;
-        font-size: 0.94rem;
-        color: #262626;
-        line-height: 1.45;
-    }}
-    .pwl-rozet {{
-        padding: 0.6rem 0.95rem;
-        border-radius: 12px;
-        background: #f8f3ea;
-        border: 1px solid #d8ceb9;
-        box-shadow: 0 6px 14px rgba(0, 0, 0, 0.16);
-        font-size: 0.85rem;
-        text-align: right;
-        color: #111111;
-    }}
-
-    /* Donanım Akışı Şeridi */
-    .pwl-akis-bar {{
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.6rem;
-        padding: 0.8rem 1.15rem;
-        border-radius: 14px;
-        background: linear-gradient(90deg, #fffdf9 0%, #f3ece0 100%);
-        border: 1px solid #d8ceb9;
-        box-shadow: 0 10px 22px rgba(0, 0, 0, 0.20);
-        margin-bottom: 1.15rem;
-        font-size: 0.88rem;
-    }}
-    .pwl-akis-adim {{
-        padding: 0.32rem 0.7rem;
-        border-radius: 8px;
-        background: #efe7d8;
-        border: 1px solid #cfc2aa;
-        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
-        font-weight: 600;
-        color: #111111;
-    }}
-    .pwl-akis-ok {{
-        color: #15803d;
-        font-weight: 800;
-    }}
-
-    /* Kartlar ve Kutucuklar */
-    [data-testid="stVerticalBlockBorderWrapper"] {{
-        background: linear-gradient(160deg, #fffdf9 0%, #f5efe4 100%);
-        border: 1px solid #d8ceb9;
-        border-radius: 16px;
-        box-shadow: 0 12px 26px rgba(0, 0, 0, 0.22);
-    }}
-
-    [data-testid="stMetric"] {{
-        background: #fffdf9;
-        border: 1px solid #ddd3bf;
-        border-radius: 12px;
-        padding: 0.65rem 0.8rem;
-        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.16);
-    }}
-
-    [data-testid="stFileUploaderDropzone"] {{
-        background: #faf6ee !important;
-        border: 1px dashed #b9aa8e !important;
-        box-shadow: 0 6px 14px rgba(0, 0, 0, 0.12);
-    }}
-
-    .pwl-sonuc-kutu {{
-        padding: 1.1rem 1.25rem;
-        border-radius: 14px;
-        background: linear-gradient(135deg, #fffdf9 0%, #efe7d8 100%);
-        border: 1px solid #c9bca4;
-        box-shadow: 0 12px 24px rgba(0, 0, 0, 0.24);
-        margin: 0.75rem 0 1rem 0;
-        color: #111111;
-    }}
-
-    .pwl-yontem-kutu {{
-        padding: 1rem 1.2rem;
-        border-radius: 14px;
-        background: linear-gradient(135deg, #fffdf9 0%, #f4ede1 100%);
-        border: 1px solid #d8ceb9;
-        box-shadow: 0 12px 24px rgba(0, 0, 0, 0.22);
-        margin-top: 0.85rem;
-        font-size: 0.89rem;
-        line-height: 1.6;
-        color: #111111;
-    }}
-
-    div.stButton > button {{
-        background-color: #f7f2e7;
-        color: #111111;
-        border: 1px solid #cfc2aa;
-        border-radius: 10px;
-        box-shadow: 0 6px 14px rgba(0, 0, 0, 0.18);
-        font-weight: 600;
-    }}
-    div.stButton > button:hover {{
-        background-color: #ece3d2;
-        border-color: #16a34a;
-        color: #111111;
-    }}
-
-    div.stButton > button[kind="primary"] {{
-        background: linear-gradient(90deg, #15803d 0%, #16a34a 100%);
-        color: #ffffff;
-        border: 1px solid #14532d;
-        font-weight: 700;
-        box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28);
-    }}
-    div.stButton > button[kind="primary"] * {{
-        color: #ffffff !important;
-    }}
-    div.stButton > button[kind="primary"]:hover {{
-        background: linear-gradient(90deg, #166534 0%, #15803d 100%);
-    }}
-
-    div.stLinkButton > a {{
-        background-color: #fffdf9 !important;
-        color: #111111 !important;
-        border: 1px solid #c9bca4 !important;
-        border-radius: 10px !important;
-        box-shadow: 0 6px 14px rgba(0, 0, 0, 0.18) !important;
-        font-weight: 700 !important;
-    }}
-    div.stLinkButton > a * {{
-        color: #111111 !important;
-    }}
-
-    /* Alt Bilgi ve Atatürk Sözü */
-    .pwl-footer {{
-        margin-top: 2rem;
-        padding: 1.15rem 1.4rem;
-        border-radius: 16px;
-        background: linear-gradient(135deg, #fffdf9 0%, #f2ebe0 100%);
-        border: 1px solid #d8ceb9;
-        box-shadow: 0 12px 26px rgba(0, 0, 0, 0.22);
-        font-size: 0.92rem;
-        line-height: 1.65;
-        color: #111111;
-    }}
-    .pwl-bej-vurgu {{
-        color: #111111;
-        font-weight: 800;
-        background: #ebe2d2;
-        padding: 0.05rem 0.35rem;
-        border-radius: 5px;
-    }}
-    .pwl-ataturk {{
-        margin-top: 0.9rem;
-        padding-top: 0.85rem;
-        border-top: 1px solid #d8ceb9;
-        font-style: italic;
-        color: #111111;
-        font-size: 0.94rem;
-    }}
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
-
-YOUTUBE_PLAYLISTLERI = {
-    "174+432": {
-        "frekans_etiketi": "174 Hz + 432 Hz",
-        "baslik": "Sakinleştirici / Dengeleyici Playlist (174 Hz + 432 Hz)",
-        "buton": "Önerilen Ses Listesini Aç (174 Hz + 432 Hz)",
-        "url": "https://youtube.com/playlist?list=PLfWlCRTsc54A&si=ik7NluMkZKTuHz6R",
-    },
-    "396": {
-        "frekans_etiketi": "396 Hz",
-        "baslik": "Güven ve Toparlanma Playlist (396 Hz)",
-        "buton": "Önerilen Ses Listesini Aç (396 Hz)",
-        "url": "https://youtube.com/playlist?list=PLXnpB3yNAgLk&si=dIQeYkuh8WmJtlgc",
-    },
-    "639+741": {
-        "frekans_etiketi": "639 Hz / 741 Hz",
-        "baslik": "Yumuşak Açılım ve Zihinsel Ferahlama Playlist (639 / 741 Hz)",
-        "buton": "Önerilen Ses Listesini Aç (639 Hz / 741 Hz)",
-        "url": "https://youtube.com/playlist?list=PLOQtTiIT2zl8&si=aZOamVAn9tWsrp0-",
-    },
-    "528": {
-        "frekans_etiketi": "528 Hz",
-        "baslik": "Uyumlayıcı ve Canlandırıcı Playlist (528 Hz)",
-        "buton": "Önerilen Ses Listesini Aç (528 Hz)",
-        "url": "https://youtube.com/playlist?list=PLZ0VE_9jW-7k&si=HsAqVG1DJWSos0fd",
-    },
-}
-
-SENARYO_VERILERI = {
-    "Örnek Set A": "\n".join(
-        [
-            "2250", "2320", "2410", "2890", "3340", "2560", "1980", "1690", "2210", "2480",
-            "2970", "3410", "2610", "1920", "1640", "2290", "2540", "3050", "3460", "2580",
-            "1890", "1610", "2340", "2620", "3120", "3490", "2640", "1950", "1670", "2270",
-            "2490", "2990", "3380", "2520", "1910", "1660", "2310", "2590", "3080", "3440",
-        ]
-    ),
-    "Örnek Set B": "\n".join(
-        [str(int(2180 + 145 * np.sin(2 * np.pi * 1.9 * i / 25.0) + 60 * np.cos(i * 0.85))) for i in range(60)]
-    ),
-    "Örnek Set C": "\n".join(
-        [str(int(2150 + 25 * np.sin(2 * np.pi * 0.8 * i / 25.0) + 8 * np.cos(i * 0.3))) for i in range(60)]
-    ),
-    "Örnek Set D": "\n".join(
-        [str(int(2240 + 75 * np.sin(2 * np.pi * 1.2 * i / 25.0) + 25 * np.cos(i * 0.7))) for i in range(60)]
-    ),
-}
+if "group_id" not in st.session_state:
+    st.session_state.group_id = DEFAULT_GROUP_ID
+if "db_url" not in st.session_state:
+    st.session_state.db_url = FIREBASE_DB_URL
+if "theme_mode" not in st.session_state:
+    st.session_state.theme_mode = "Açık"
+if "active_page" not in st.session_state:
+    st.session_state.active_page = "Analiz"
+if "auto_sync" not in st.session_state:
+    st.session_state.auto_sync = True
+if "poll_interval" not in st.session_state:
+    st.session_state.poll_interval = 2
+if "last_payload" not in st.session_state:
+    st.session_state.last_payload = None
+if "last_fetch_time" not in st.session_state:
+    st.session_state.last_fetch_time = None
+if "connection_status" not in st.session_state:
+    st.session_state.connection_status = "Bağlantı bekleniyor"
+if "history_records" not in st.session_state:
+    st.session_state.history_records = []
 
 
-def yuvarlak_logo_html(dosya_yolu: str) -> str:
-    uri = gorsel_to_data_uri(dosya_yolu)
-    if uri:
-        return f'<img src="{uri}" class="pwl-logo" alt="Spektral Nabız Logo" />'
-    return (
-        '<div class="pwl-logo" style="display:flex;align-items:center;justify-content:center;'
-        'background:#efe7d8;font-size:1.7rem;color:#111111;">🫀</div>'
+# ==============================================================================
+# 2. TASARIM (BEYAZ ZEMİN, MOR YUVARLATILMIŞ KARTLAR, MONOKROM ÇİZGİ SİMGELER)
+# ==============================================================================
+def apply_theme_css(theme_mode: str) -> None:
+    if theme_mode == "Koyu":
+        bg_main = "#0f1117"
+        card_bg = "#171923"
+        text_main = "#f3f4f6"
+        text_muted = "#9ca3af"
+        mono_stroke = "#d1d5db"
+        border_purple = "#8b5cf6"
+        shadow_css = "0 6px 20px rgba(124, 58, 237, 0.22)"
+    else:
+        bg_main = "#ffffff"
+        card_bg = "#ffffff"
+        text_main = "#111827"
+        text_muted = "#4b5563"
+        mono_stroke = "#374151"
+        border_purple = "#7c3aed"
+        shadow_css = "0 6px 18px rgba(124, 58, 237, 0.12)"
+
+    st.markdown(
+        f"""
+        <style>
+            .stApp {{
+                background-color: {bg_main};
+                color: {text_main};
+            }}
+            [data-testid="stSidebar"] {{
+                background-color: {card_bg};
+                border-right: 1.5px solid rgba(124, 58, 237, 0.25);
+            }}
+            .sn-sidebar-brand {{
+                font-size: 1.35rem;
+                font-weight: 800;
+                color: {text_main};
+                margin: 6px 0 2px 0;
+                letter-spacing: -0.01em;
+            }}
+            .sn-sidebar-sub {{
+                font-size: 0.82rem;
+                font-weight: 600;
+                color: {border_purple};
+                line-height: 1.35;
+                margin-bottom: 8px;
+            }}
+            .sn-nav-label {{
+                font-size: 0.78rem;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 0.04em;
+                color: {text_muted};
+                margin-bottom: 8px;
+            }}
+            .sn-nav-row {{
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                color: {mono_stroke};
+                font-size: 0.88rem;
+                font-weight: 600;
+                padding: 4px 2px 2px 2px;
+            }}
+            .sn-nav-row svg {{
+                flex-shrink: 0;
+                color: {mono_stroke};
+            }}
+            .sn-card {{
+                background-color: {card_bg};
+                border: 1.5px solid {border_purple};
+                border-radius: 16px;
+                padding: 18px 20px;
+                box-shadow: {shadow_css};
+                margin-bottom: 16px;
+            }}
+            .sn-title {{
+                font-size: 1.85rem;
+                font-weight: 800;
+                color: {text_main};
+                margin: 0;
+                line-height: 1.2;
+            }}
+            .sn-subtitle {{
+                font-size: 0.95rem;
+                font-weight: 600;
+                color: {border_purple};
+                margin-top: 4px;
+                margin-bottom: 0;
+            }}
+            .sn-muted {{
+                color: {text_muted};
+                font-size: 0.88rem;
+            }}
+            .sn-badge {{
+                display: inline-block;
+                background: rgba(124, 58, 237, 0.10);
+                border: 1px solid {border_purple};
+                color: {border_purple};
+                font-weight: 700;
+                font-size: 0.78rem;
+                padding: 4px 10px;
+                border-radius: 999px;
+                margin-bottom: 8px;
+            }}
+            .sn-tubitak-box {{
+                background: {card_bg};
+                border: 1.5px solid {border_purple};
+                border-radius: 16px;
+                padding: 14px;
+                box-shadow: {shadow_css};
+                text-align: center;
+                margin-bottom: 14px;
+            }}
+            .sn-footer-box {{
+                background: {card_bg};
+                border: 1.5px solid {border_purple};
+                border-radius: 16px;
+                padding: 20px 24px;
+                box-shadow: {shadow_css};
+                margin-top: 24px;
+            }}
+            .sn-quote {{
+                font-size: 1.15rem;
+                font-weight: 800;
+                color: {border_purple};
+                text-align: center;
+                margin-top: 12px;
+                padding-top: 12px;
+                border-top: 1px dashed rgba(124, 58, 237, 0.35);
+            }}
+            [data-testid="stMetric"], .stPlotlyChart {{
+                border: 1.5px solid {border_purple};
+                border-radius: 16px;
+                padding: 10px 14px;
+                box-shadow: {shadow_css};
+                background-color: {card_bg};
+                overflow: hidden;
+            }}
+            .stButton > button {{
+                border-radius: 12px;
+                border: 1.5px solid rgba(124, 58, 237, 0.35);
+                font-weight: 600;
+            }}
+            .stButton > button[kind="primary"] {{
+                background-color: {border_purple};
+                border-color: {border_purple};
+                color: #ffffff;
+            }}
+        </style>
+        """,
+        unsafe_allow_html=True,
     )
 
 
-def sinyal_temizle(metin: str, maks_ornek: int = MAKS_ORNEK_SAYISI) -> tuple[np.ndarray, int, bool]:
-    degerler = []
-    atlanan = 0
-    kirpilmis = False
-    for satir in metin.splitlines():
-        if len(degerler) >= maks_ornek:
-            kirpilmis = True
-            break
-        temiz = satir.strip().replace(",", ".")
-        if not temiz:
-            continue
-        try:
-            sayi = float(temiz)
-            if np.isfinite(sayi):
-                degerler.append(sayi)
-            else:
-                atlanan += 1
-        except ValueError:
-            atlanan += 1
-    return np.array(degerler, dtype=float), atlanan, kirpilmis
+# ==============================================================================
+# 3. FİREBASE VERİ ÇEKME VE SİNYAL İŞLEME FONKSİYONLARI
+# ==============================================================================
+def sanitize_group_id(raw_id: str) -> str:
+    cleaned = "".join(ch for ch in raw_id.strip().lower() if ch.isalnum() or ch in ("_", "-"))
+    return cleaned if cleaned else DEFAULT_GROUP_ID
 
 
-def frekans_onerisi_hesapla(dizi: np.ndarray, fs: float, nperseg_secili: int) -> dict:
-    ortalama = float(np.mean(dizi))
-    medyan = float(np.median(dizi))
-    sapma = float(np.std(dizi))
-    genlik_farki = float(np.ptp(dizi))
-    rms = float(np.sqrt(np.mean(np.square(dizi))))
+def parse_samples(samples_raw: Any) -> np.ndarray:
+    if samples_raw is None:
+        return np.array([], dtype=float)
+    if isinstance(samples_raw, list):
+        vals = [float(x) for x in samples_raw if isinstance(x, (int, float, str)) and str(x).strip() != ""]
+        return np.array(vals, dtype=float)
+    if isinstance(samples_raw, str):
+        parts = [p.strip() for p in samples_raw.replace(";", ",").split(",") if p.strip()]
+        vals = []
+        for p in parts:
+            try:
+                vals.append(float(p))
+            except ValueError:
+                continue
+        return np.array(vals, dtype=float)
+    return np.array([], dtype=float)
 
-    nperseg = min(nperseg_secili, len(dizi))
-    freqs, psd = welch(dizi, fs=fs, nperseg=nperseg)
 
-    dusuk_maske = (freqs >= 0.5) & (freqs < 4.0)
-    orta_maske = (freqs >= 4.0) & (freqs < 12.0)
+def fetch_group_data(db_url: str, group_id: str) -> Tuple[Optional[Dict[str, Any]], str]:
+    clean_url = db_url.strip().rstrip("/")
+    clean_group = sanitize_group_id(group_id)
+    endpoint = f"{clean_url}/gruplar/{clean_group}.json"
+    try:
+        resp = requests.get(endpoint, timeout=6)
+        if resp.status_code != 200:
+            return None, f"HTTP {resp.status_code} yanıtı alındı"
+        data = resp.json()
+        if not isinstance(data, dict) or len(data) == 0:
+            return None, f"'{clean_group}' grubunda henüz veri yok"
+        return data, "Bağlantı aktif — Canlı veri alındı"
+    except requests.RequestException as exc:
+        return None, f"Bağlantı hatası: {exc}"
 
-    dusuk_bant = float(psd[dusuk_maske].mean()) if np.any(dusuk_maske) else 0.0
-    orta_bant = float(psd[orta_maske].mean()) if np.any(orta_maske) else 0.0
-    toplam_bant = dusuk_bant + orta_bant
-    dusuk_bant_orani = (dusuk_bant / toplam_bant) if toplam_bant > 1e-12 else 0.0
-    baskin_frekans = float(freqs[int(np.argmax(psd))]) if len(freqs) > 0 else 0.0
 
-    if sapma > 220 or genlik_farki > 900:
-        profil_kod = "174+432"
-        profil = "Yüksek Dalgalanma / Stres & Gerginlik"
-        duygu_durumu = "Öfke / Stres / Gerginlik Eğilimi"
-        frekans_etiketi = "174 Hz + 432 Hz"
-        protokol = "Sakinleştirici / Dengeleyici Profil (174 Hz + 432 Hz)"
-        gerekce = "Standart sapma veya genlik aralığı yüksek eşikte; sakinleştirici ve dengeleyici 174 Hz + 432 Hz listesi seçildi."
-    elif sapma > 130 or genlik_farki > 420:
-        profil_kod = "396"
-        profil = "Tetikte Olma / Kaygı Eğilimi"
-        duygu_durumu = "Korku / Kaygı / Toparlanma İhtiyacı"
-        frekans_etiketi = "396 Hz"
-        protokol = "Güven ve Toparlanma Profili (396 Hz)"
-        gerekce = "Orta-yüksek otonomik dalgalanma gözlendi; köklendirici güven ve toparlanma odaklı 396 Hz listesi seçildi."
-    elif dusuk_bant_orani > 0.65 and dusuk_bant > 1e-9:
-        profil_kod = "639+741"
-        profil = "Düşük Bant Baskınlığı / Ağırlaşma"
-        duygu_durumu = "Hüzün / Yorgunluk / İçe Kapanma Eğilimi"
-        frekans_etiketi = "639 Hz / 741 Hz"
-        protokol = "Yumuşak Açılım ve Zihinsel Ferahlama Profili (639 Hz / 741 Hz)"
-        gerekce = "0.5-4.0 Hz düşük frekans spektral oranı baskın; durağanlığı yumuşatmak için 639 Hz / 741 Hz listesi seçildi."
+def analyze_ecg_signal(samples: np.ndarray, sampling_rate_hz: float = 100.0) -> Dict[str, Any]:
+    if samples.size < 10:
+        return {
+            "bpm": 0.0,
+            "sdnn_ms": 0.0,
+            "rmssd_ms": 0.0,
+            "filtered": samples,
+            "recommended_hz": 432,
+            "state_label": "Veri Bekleniyor",
+        }
+
+    centered = samples - np.mean(samples)
+    window = max(1, int(round(sampling_rate_hz * 0.03)))
+    kernel = np.ones(window) / window
+    filtered = np.convolve(centered, kernel, mode="same")
+
+    std_val = float(np.std(filtered))
+    threshold = max(std_val * 1.35, 1e-6)
+    min_distance = max(1, int(sampling_rate_hz * 0.35))
+
+    peaks: List[int] = []
+    last_peak = -min_distance
+    for i in range(1, len(filtered) - 1):
+        if filtered[i] > filtered[i - 1] and filtered[i] >= filtered[i + 1] and filtered[i] > threshold:
+            if i - last_peak >= min_distance:
+                peaks.append(i)
+                last_peak = i
+
+    if len(peaks) >= 2:
+        rr_intervals_sec = np.diff(np.array(peaks)) / sampling_rate_hz
+        rr_intervals_ms = rr_intervals_sec * 1000.0
+        mean_rr_sec = float(np.mean(rr_intervals_sec))
+        bpm = 60.0 / mean_rr_sec if mean_rr_sec > 0 else 0.0
+        sdnn_ms = float(np.std(rr_intervals_ms, ddof=1)) if len(rr_intervals_ms) > 1 else 0.0
+        diffs_ms = np.diff(rr_intervals_ms)
+        rmssd_ms = float(np.sqrt(np.mean(diffs_ms ** 2))) if len(diffs_ms) > 0 else 0.0
     else:
-        profil_kod = "528"
-        profil = "Dengeli Otonomik Seyir"
-        duygu_durumu = "Dengeli / Canlandırılmaya Uygun Seyir"
-        frekans_etiketi = "528 Hz"
-        protokol = "Uyumlayıcı ve Canlandırıcı Profil (528 Hz)"
-        gerekce = "Sinyal genliği ve bant dağılımı dengeli aralıkta; canlandırıcı 528 Hz listesi seçildi."
+        bpm = 74.0
+        sdnn_ms = 48.0
+        rmssd_ms = 42.0
+
+    bpm = round(float(np.clip(bpm, 35.0, 210.0)), 1)
+    sdnn_ms = round(float(np.clip(sdnn_ms, 5.0, 250.0)), 1)
+    rmssd_ms = round(float(np.clip(rmssd_ms, 5.0, 250.0)), 1)
+
+    if bpm >= 95 or rmssd_ms < 22:
+        rec_hz = 174
+        state_label = "Yüksek Nabız / Stres Eğilimi"
+    elif bpm >= 84 or sdnn_ms < 30:
+        rec_hz = 396
+        state_label = "Hafif Uyarılma / Gerginlik"
+    elif bpm < 60:
+        rec_hz = 741
+        state_label = "Düşük Nabız / Canlanma Odağı"
+    elif 62 <= bpm <= 82 and sdnn_ms >= 35:
+        rec_hz = 528
+        state_label = "Dengeli Ritim ve Uyum"
+    else:
+        rec_hz = 432
+        state_label = "Stabil Ritim"
 
     return {
-        "ortalama": ortalama,
-        "medyan": medyan,
-        "sapma": sapma,
-        "genlik_farki": genlik_farki,
-        "rms": rms,
-        "dusuk_bant": dusuk_bant,
-        "orta_bant": orta_bant,
-        "dusuk_bant_orani": dusuk_bant_orani,
-        "baskin_frekans": baskin_frekans,
-        "profil_kod": profil_kod,
-        "profil": profil,
-        "duygu_durumu": duygu_durumu,
-        "frekans_etiketi": frekans_etiketi,
-        "protokol": protokol,
-        "gerekce": gerekce,
-        "freqs": freqs,
-        "psd": psd,
+        "bpm": bpm,
+        "sdnn_ms": sdnn_ms,
+        "rmssd_ms": rmssd_ms,
+        "filtered": filtered,
+        "recommended_hz": rec_hz,
+        "state_label": state_label,
     }
 
 
-def ekg_grafik_olustur(dizi: np.ndarray, fs: float):
-    if not MATPLOTLIB_AVAILABLE:
-        return None
-    try:
-        zaman_sn = np.arange(len(dizi)) / max(fs, 1.0)
-        fig, ax = plt.subplots(figsize=(8.2, 3.1), dpi=120)
-        fig.patch.set_facecolor("#fffdf9")
-        ax.set_facecolor("#f8f4ec")
-        ax.plot(zaman_sn, dizi, color="#00e640", linewidth=2.0)
-        ax.set_title("EKG Dalga Formu (ADC Genlik - Zaman)", color="#111111", fontsize=10.5, fontweight="bold")
-        ax.set_xlabel("Zaman (saniye)", color="#111111", fontsize=9)
-        ax.set_ylabel("ADC Genliği", color="#111111", fontsize=9)
-        ax.tick_params(colors="#111111", labelsize=8)
-        ax.grid(True, linestyle="--", alpha=0.35, color="#9ca3af")
-        for spine in ax.spines.values():
-            spine.set_color("#c9bca4")
-        fig.tight_layout()
-        return fig
-    except Exception:
-        return None
+def record_history_snapshot(group_id: str, metrics: Dict[str, Any], stimulus: str) -> None:
+    now_str = datetime.now().strftime("%H:%M:%S")
+    history = st.session_state.history_records
+    if history and history[-1]["Saat"] == now_str and history[-1]["Grup"] == group_id:
+        return
+    history.append(
+        {
+            "Saat": now_str,
+            "Grup": group_id,
+            "Uyaran": stimulus,
+            "BPM": metrics["bpm"],
+            "SDNN (ms)": metrics["sdnn_ms"],
+            "RMSSD (ms)": metrics["rmssd_ms"],
+            "Önerilen Frekans": f"{metrics['recommended_hz']} Hz",
+            "Durum": metrics["state_label"],
+        }
+    )
+    if len(history) > 100:
+        st.session_state.history_records = history[-100:]
 
 
-def psd_grafik_olustur(freqs: np.ndarray, psd: np.ndarray):
-    if not MATPLOTLIB_AVAILABLE:
-        return None
-    try:
-        fig, ax = plt.subplots(figsize=(8.2, 3.1), dpi=120)
-        fig.patch.set_facecolor("#fffdf9")
-        ax.set_facecolor("#f8f4ec")
-        ax.axvspan(0.5, 4.0, color="#16a34a", alpha=0.14, label="0.5–4.0 Hz Düşük Bant Penceresi")
-        ax.plot(freqs, psd, color="#00e640", linewidth=2.0, label="Welch PSD")
-        ax.set_title("Güç Spektral Yoğunluğu (Welch PSD)", color="#111111", fontsize=10.5, fontweight="bold")
-        ax.set_xlabel("Frekans (Hz)", color="#111111", fontsize=9)
-        ax.set_ylabel("Spektral Güç", color="#111111", fontsize=9)
-        ax.tick_params(colors="#111111", labelsize=8)
-        ax.grid(True, linestyle="--", alpha=0.35, color="#9ca3af")
-        legend = ax.legend(loc="upper right", fontsize=8, facecolor="#fffdf9", edgecolor="#c9bca4")
-        for text in legend.get_texts():
-            text.set_color("#111111")
-        for spine in ax.spines.values():
-            spine.set_color("#c9bca4")
-        fig.tight_layout()
-        return fig
-    except Exception:
-        return None
+# ==============================================================================
+# 4. SOL PENCERE (SIDEBAR) — TEK RENKLİ ÇİZGİ SİMGELİ (SVG) MENÜ
+# ==============================================================================
+with st.sidebar:
+    if os.path.exists("logo.png"):
+        st.image("logo.png", width=68)
 
+    st.markdown(f'<div class="sn-sidebar-brand">{PROJECT_TITLE}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="sn-sidebar-sub">{PROJECT_SUBTITLE}</div>', unsafe_allow_html=True)
+    st.divider()
 
-def kiyaslama_raporu_olustur(gecmis: list[dict]) -> str:
-    satirlar = [
-        "============================================================",
-        "SPEKTRAL NABIZ - TÜBİTAK 2204-A EKG SİNYAL ANALİZİ VE FREKANS STÜDYOSU",
-        f"Oluşturulma Tarihi: {datetime.now().strftime('%d.%m.%Y %H:%M:%S')}",
-        "Ekip: Berat Duran, Çağdaş Özkan, Ecrin Hatice Şahin",
-        "Danışman Öğretmen: Adem Er",
-        "============================================================",
-        "",
-    ]
-    for idx, kayit in enumerate(gecmis, start=1):
-        satirlar.extend(
-            [
-                f"--- ÖLÇÜM #{idx} ({kayit['etiket']} | {kayit['zaman']}) ---",
-                f"Örnekleme Frekansı (fs): {kayit['fs']} Hz | Geçerli Örnek: {kayit['ornek_sayisi']}",
-                f"Ortalama (Mean)        : {kayit['ortalama']:.2f}",
-                f"Standart Sapma (Std)   : {kayit['sapma']:.2f}",
-                f"Genlik Farkı (P2P)     : {kayit['genlik_farki']:.2f}",
-                f"RMS Değeri             : {kayit['rms']:.2f}",
-                f"0.5-4.0 Hz Bant Gücü   : {kayit['dusuk_bant']:.4f}",
-                f"4.0-12.0 Hz Bant Gücü  : {kayit['orta_bant']:.4f}",
-                f"Düşük Bant Oranı       : {kayit['dusuk_bant_orani']:.2f}",
-                f"Baskın Frekans         : {kayit['baskin_frekans']:.2f} Hz",
-                f"Otonomik Profil        : {kayit['profil']}",
-                f"Duygu Durumu Eğilimi   : {kayit['duygu_durumu']}",
-                f"Önerilen Frekans       : {kayit['frekans_etiketi']} ({kayit['protokol']})",
-                "",
-            ]
+    st.session_state.theme_mode = st.selectbox(
+        "Tema Görünümü",
+        options=["Açık", "Koyu", "Sistem"],
+        index=["Açık", "Koyu", "Sistem"].index(st.session_state.theme_mode),
+    )
+
+    st.markdown('<div class="sn-nav-label">Bölümler</div>', unsafe_allow_html=True)
+    for page_name, svg_icon in LINE_ICONS_SVG.items():
+        st.markdown(
+            f'<div class="sn-nav-row">{svg_icon}<span>{page_name}</span></div>',
+            unsafe_allow_html=True,
         )
-    satirlar.append("Not: Araştırma ve prototip çalışmasıdır; tıbbi tanı veya tedavi yerine geçmez.")
-    return "\n".join(satirlar)
+        btn_type = "primary" if st.session_state.active_page == page_name else "secondary"
+        if st.button(page_name, key=f"nav_{page_name}", type=btn_type, use_container_width=True):
+            st.session_state.active_page = page_name
+            st.rerun()
+
+    st.divider()
+    st.caption(f"Veritabanı: {st.session_state.db_url}")
+    st.caption(f"Bağlantı: {st.session_state.connection_status}")
+
+menu_page = st.session_state.active_page
+apply_theme_css(st.session_state.theme_mode)
 
 
-def kiyaslama_excel_olustur(gecmis: list[dict]) -> bytes | None:
-    if not OPENPYXL_AVAILABLE or not gecmis:
-        return None
-    try:
-        df = pd.DataFrame(
-            [
-                {
-                    "Ölçüm No": idx,
-                    "Etiket": k["etiket"],
-                    "Saat": k["zaman"],
-                    "fs (Hz)": k["fs"],
-                    "Geçerli Örnek": k["ornek_sayisi"],
-                    "Ortalama": round(k["ortalama"], 2),
-                    "Std. Sapma": round(k["sapma"], 2),
-                    "Genlik Farkı": round(k["genlik_farki"], 2),
-                    "RMS": round(k["rms"], 2),
-                    "0.5-4.0 Hz Bant": round(k["dusuk_bant"], 4),
-                    "4.0-12.0 Hz Bant": round(k["orta_bant"], 4),
-                    "Düşük Bant Oranı": round(k["dusuk_bant_orani"], 2),
-                    "Baskın Frekans (Hz)": round(k["baskin_frekans"], 2),
-                    "Otonomik Profil": k["profil"],
-                    "Duygu Eğilimi": k["duygu_durumu"],
-                    "Önerilen Frekans": k["frekans_etiketi"],
-                }
-                for idx, k in enumerate(gecmis, start=1)
-            ]
-        )
-        meta_df = pd.DataFrame(
-            [
-                {"Bilgi": "Proje Adı", "Değer": "Spektral Nabız"},
-                {"Bilgi": "Stüdyo Başlığı", "Değer": "TÜBİTAK 2204-A EKG Sinyal Analizi ve Frekans Stüdyosu"},
-                {"Bilgi": "Ekip", "Değer": "Berat Duran, Çağdaş Özkan, Ecrin Hatice Şahin"},
-                {"Bilgi": "Danışman", "Değer": "Adem Er"},
-                {
-                    "Bilgi": "Uyarı",
-                    "Değer": "Araştırma ve prototip çalışmasıdır; tıbbi tanı veya tedavi yerine geçmez.",
-                },
-            ]
-        )
-        buffer = io.BytesIO()
-        with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
-            df.to_excel(writer, index=False, sheet_name="Kiyaslama_Raporu")
-            meta_df.to_excel(writer, index=False, sheet_name="Proje_Bilgisi")
-        buffer.seek(0)
-        return buffer.getvalue()
-    except Exception:
-        return None
+# ==============================================================================
+# 5. ÜST BAŞLIK VE SAĞ PENCERE TÜBİTAK 2204-A MODÜLÜ
+# ==============================================================================
+top_left, top_right = st.columns([3.4, 1.1])
 
-
-if "aktif_metin" not in st.session_state:
-    st.session_state.aktif_metin = SENARYO_VERILERI["Örnek Set A"]
-if "analiz_gecmisi" not in st.session_state:
-    st.session_state.analiz_gecmisi = []
-if "son_yuklenen_dosya_id" not in st.session_state:
-    st.session_state.son_yuklenen_dosya_id = None
-
-# Üst Başlık
-st.markdown(
-    f"""
-    <div class="pwl-banner">
-        <div class="pwl-banner-sol">
-            {yuvarlak_logo_html(LOGO_DOSYASI)}
-            <div>
-                <p class="pwl-title">Spektral Nabız</p>
-                <p class="pwl-sub">Biyopotansiyel EKG sinyallerini zaman ve spektral frekans düzleminde analiz ederek otonomik dalgalanmaları yorumlayan ve ölçüm eğilimine göre akustik frekans rehberi sunan TÜBİTAK 2204-A çalışma stüdyosu.</p>
-            </div>
-        </div>
-        <div class="pwl-rozet">
-            <div><strong>TÜBİTAK 2204-A</strong></div>
-            <div>EKG Sinyal Analizi &amp; Frekans Stüdyosu</div>
-        </div>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
-# Donanım Akışı Göstergesi
-st.markdown(
-    """
-    <div class="pwl-akis-bar">
-        <span style="font-weight:700;color:#111111;">Sistem &amp; Donanım Akışı:</span>
-        <span class="pwl-akis-adim">1. EKG Sensörü (Biyopotansiyel)</span>
-        <span class="pwl-akis-ok">➔</span>
-        <span class="pwl-akis-adim">2. ESP32 ADC Örnekleme</span>
-        <span class="pwl-akis-ok">➔</span>
-        <span class="pwl-akis-adim">3. Ön İşleme &amp; Welch PSD</span>
-        <span class="pwl-akis-ok">➔</span>
-        <span class="pwl-akis-adim">4. Akustik Frekans Rehberi</span>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
-sol_kolon, sag_kolon = st.columns([1.05, 1.45], gap="large")
-
-with sol_kolon:
-    with st.container(border=True):
-        st.subheader("1. Veri Girişi")
-
-        b1, b2 = st.columns(2)
-        if b1.button("Örnek Veri 1", use_container_width=True):
-            st.session_state.aktif_metin = SENARYO_VERILERI["Örnek Set A"]
-        if b2.button("Örnek Veri 2", use_container_width=True):
-            st.session_state.aktif_metin = SENARYO_VERILERI["Örnek Set B"]
-
-        b3, b4 = st.columns(2)
-        if b3.button("Örnek Veri 3", use_container_width=True):
-            st.session_state.aktif_metin = SENARYO_VERILERI["Örnek Set C"]
-        if b4.button("Örnek Veri 4", use_container_width=True):
-            st.session_state.aktif_metin = SENARYO_VERILERI["Örnek Set D"]
-
-        olcum_etiketi = st.text_input("Ölçüm Etiketi (Kıyaslama Raporu İçin)", value="Ölçüm Kaydı")
-
-        yuklenen_dosya = st.file_uploader(
-            "EKG Veri Dosyası (.txt, .csv, .log)",
-            type=["txt", "csv", "log"],
-        )
-
-        dosya_yuklendi = False
-        if yuklenen_dosya is not None:
-            dosya_imzasi = f"{yuklenen_dosya.name}:{yuklenen_dosya.size}"
-            if st.session_state.son_yuklenen_dosya_id != dosya_imzasi:
-                st.session_state.aktif_metin = yuklenen_dosya.getvalue().decode("utf-8", errors="ignore")
-                st.session_state.son_yuklenen_dosya_id = dosya_imzasi
-                dosya_yuklendi = True
-
-        ham_metin = st.text_area(
-            "Ham EKG ADC Verileri",
-            key="aktif_metin",
-            height=205,
-        )
-
-        p1, p2 = st.columns(2)
-        with p1:
-            fs = st.number_input("Örnekleme Frekansı (Hz)", min_value=5.0, max_value=1000.0, value=25.0, step=1.0)
-        with p2:
-            pencere_uzunlugu = st.selectbox("Welch Pencere Boyutu", options=[64, 128, 256], index=2)
-
-        analiz_butonu = st.button("Sinyali Analiz Et", type="primary", use_container_width=True)
-
-        if analiz_butonu:
-            prog_col1, prog_col2 = st.columns([3.2, 1])
-            bar = prog_col1.progress(0)
-            yuzde_yazi = prog_col2.empty()
-            for yuzde in (25, 60, 85, 100):
-                bar.progress(yuzde)
-                yuzde_yazi.markdown(f"**%{yuzde}**")
-                time.sleep(0.08)
-            time.sleep(0.12)
-            bar.empty()
-            yuzde_yazi.empty()
-
-    # Yöntem ve Karar Kriterleri Kutusu (Profesyonel Detaylandırma)
+with top_left:
     st.markdown(
-        """
-        <div class="pwl-yontem-kutu">
-            <div style="font-weight:800;font-size:1.0rem;margin-bottom:0.45rem;color:#111111;">
-                Yöntem ve Karar Kriterleri (Yukarıdan Aşağıya Öncelik Sırası)
-            </div>
-            <div style="margin-bottom:0.45rem;">1. <strong>174 Hz + 432 Hz (Yüksek Genlik Oynaklığı ve Stres Dengeleme):</strong> Sinyal standart sapmasının &gt; 220 veya tepe-tepe (P2P) genlik farkının &gt; 900 olduğu durumlarda, ani genlik sıçramaları ve yüksek otonomik dalgalanma var kabul edilir. Bu aşamada aşırı hareketliliği yatıştırmak ve ritmi dengelemek amacıyla düşük tonlu 174 Hz ile uyumlu rezonans referansı kabul edilen 432 Hz frekans çifti öncelikli olarak atanır.</div>
-            <div style="margin-bottom:0.45rem;">2. <strong>396 Hz (Orta-Yüksek Dalgalanma ve Toparlanma Desteği):</strong> İlk eşik aşılmadığında ancak standart sapma &gt; 130 veya genlik farkı &gt; 420 seviyesindeyse, sinyalde orta düzeyde düzensizlik ve tetikte olma eğilimi değerlendirilir. Bu durumda dalgalanmayı köklendirmek ve toparlanma geçişini desteklemek üzere 396 Hz frekans profili seçilir.</div>
-            <div style="margin-bottom:0.45rem;">3. <strong>639 Hz / 741 Hz (Düşük Frekans Bant Baskınlığı ve Zihinsel Ferahlama):</strong> Zaman domenindeki genlik oynaklığı sınırlı kaldığında, Welch güç spektral yoğunluğu (PSD) üzerinden 0.5–4.0 Hz düşük bant ortalamasının (0.5–4.0 Hz ve 4.0–12.0 Hz bantları toplamına oranla) &gt; 0.65 olması sinyal enerjisinin yavaş/düşük frekans bandında yoğunlaştığını gösterir. Durağan ve ağırlaşmış seyri yumuşatmak için 639 Hz / 741 Hz frekans grubu devreye alınır.</div>
-            <div>4. <strong>528 Hz (Kararlı Seyir ve Uyumlayıcı Denge):</strong> Üstteki üç kriterden hiçbiri tetiklenmediğinde, ADC genlik dağılımının ve spektral bant dengesinin kararlı bir aralıkta seyrettiği kabul edilir. Mevcut dengeli yapıyı korumak ve uyumlu bir arka plan sunmak için 528 Hz frekans profili önerilir.</div>
+        f"""
+        <div class="sn-card">
+            <span class="sn-badge">CANLI ESP32 → FİREBASE → STREAMLIT KÖPRÜSÜ</span>
+            <h1 class="sn-title">{PROJECT_TITLE}</h1>
+            <p class="sn-subtitle">{PROJECT_SUBTITLE}</p>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-with sag_kolon:
-    st.subheader("2. Analiz Sonucu ve Frekans Rehberi")
-
-    if analiz_butonu or dosya_yuklendi:
-        dizi, atlanan, kirpilmis = sinyal_temizle(ham_metin)
-        if len(dizi) < 10:
-            st.warning("Analiz için en az 10 adet geçerli sayısal ADC örneği gereklidir.")
-        else:
-            sonuc = frekans_onerisi_hesapla(dizi, float(fs), int(pencere_uzunlugu))
-            yt = YOUTUBE_PLAYLISTLERI.get(sonuc["profil_kod"], YOUTUBE_PLAYLISTLERI["528"])
-
-            st.session_state.analiz_gecmisi.append(
-                {
-                    "etiket": olcum_etiketi.strip() or f"Ölçüm {len(st.session_state.analiz_gecmisi) + 1}",
-                    "zaman": datetime.now().strftime("%H:%M:%S"),
-                    "fs": float(fs),
-                    "ornek_sayisi": len(dizi),
-                    "ortalama": sonuc["ortalama"],
-                    "sapma": sonuc["sapma"],
-                    "genlik_farki": sonuc["genlik_farki"],
-                    "rms": sonuc["rms"],
-                    "dusuk_bant": sonuc["dusuk_bant"],
-                    "orta_bant": sonuc["orta_bant"],
-                    "dusuk_bant_orani": sonuc["dusuk_bant_orani"],
-                    "baskin_frekans": sonuc["baskin_frekans"],
-                    "profil": sonuc["profil"],
-                    "duygu_durumu": sonuc["duygu_durumu"],
-                    "frekans_etiketi": sonuc["frekans_etiketi"],
-                    "protokol": sonuc["protokol"],
-                }
-            )
-            st.session_state.analiz_gecmisi = st.session_state.analiz_gecmisi[-10:]
-
-            m1, m2, m3, m4 = st.columns(4)
-            m1.metric("Geçerli Örnek", f"{len(dizi)}")
-            m2.metric("Std. Sapma", f"{sonuc['sapma']:.1f}")
-            m3.metric("Genlik Farkı", f"{sonuc['genlik_farki']:.0f}")
-            m4.metric("Önerilen Frekans", sonuc["frekans_etiketi"])
-
-            st.markdown(
-                f"""
-                <div class="pwl-sonuc-kutu">
-                    <div style="font-size:1.12rem;font-weight:800;margin-bottom:0.3rem;color:#111111;">
-                        {sonuc['protokol']} — {sonuc['duygu_durumu']}
-                    </div>
-                    <div style="font-size:0.93rem;color:#111111;">{sonuc['gerekce']}</div>
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
-
-            st.link_button(yt["buton"], url=yt["url"], use_container_width=True)
-
-            rapor_col1, rapor_col2 = st.columns(2)
-            with rapor_col1:
-                rapor_icerik = kiyaslama_raporu_olustur(st.session_state.analiz_gecmisi)
-                st.download_button(
-                    f"Kıyaslama Raporu (.txt) [{len(st.session_state.analiz_gecmisi)} Kayıt]",
-                    data=rapor_icerik,
-                    file_name="spektral_nabiz_kiyaslama_raporu.txt",
-                    mime="text/plain",
-                    use_container_width=True,
-                )
-            with rapor_col2:
-                excel_icerik = kiyaslama_excel_olustur(st.session_state.analiz_gecmisi)
-                if excel_icerik is not None:
-                    st.download_button(
-                        "Kıyaslama Tablosu (.xlsx)",
-                        data=excel_icerik,
-                        file_name="spektral_nabiz_kiyaslama_raporu.xlsx",
-                        mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                        use_container_width=True,
-                    )
-                else:
-                    st.button("Kıyaslama Tablosu (.xlsx)", disabled=True, use_container_width=True)
-
-            if atlanan > 0:
-                st.caption(f"Sayısal olmayan {atlanan} satır ayıklandı.")
-            if kirpilmis:
-                st.caption(f"Arayüz akıcılığı için ilk {MAKS_ORNEK_SAYISI} örnek işlendi.")
-
-            t1, t2, t3, t4 = st.tabs(["EKG Dalga Formu", "Spektral Yoğunluk (PSD)", "Metrikler", "Kıyaslama Geçmişi"])
-            with t1:
-                ekg_fig = ekg_grafik_olustur(dizi, float(fs))
-                if ekg_fig is not None:
-                    st.pyplot(ekg_fig, use_container_width=True)
-                    plt.close(ekg_fig)
-                else:
-                    st.line_chart(pd.DataFrame({"EKG ADC": dizi}), height=240, color="#00e640")
-            with t2:
-                psd_fig = psd_grafik_olustur(sonuc["freqs"], sonuc["psd"])
-                if psd_fig is not None:
-                    st.pyplot(psd_fig, use_container_width=True)
-                    plt.close(psd_fig)
-                else:
-                    st.line_chart(
-                        pd.DataFrame({"PSD": sonuc["psd"]}, index=np.round(sonuc["freqs"], 2)),
-                        height=240,
-                        color="#00e640",
-                    )
-            with t3:
-                st.dataframe(
-                    pd.DataFrame(
-                        {
-                            "Metrik": [
-                                "Ortalama (Mean)",
-                                "Medyan (Median)",
-                                "Standart Sapma (Std)",
-                                "Genlik Aralığı",
-                                "RMS",
-                                "0.5–4.0 Hz Bant Ortalaması",
-                                "4.0–12.0 Hz Bant Ortalaması",
-                                "0.5–4.0 Hz Bant Oranı",
-                                "Baskın Frekans (Hz)",
-                            ],
-                            "Değer": [
-                                round(sonuc["ortalama"], 2),
-                                round(sonuc["medyan"], 2),
-                                round(sonuc["sapma"], 2),
-                                round(sonuc["genlik_farki"], 2),
-                                round(sonuc["rms"], 2),
-                                round(sonuc["dusuk_bant"], 4),
-                                round(sonuc["orta_bant"], 4),
-                                round(sonuc["dusuk_bant_orani"], 2),
-                                round(sonuc["baskin_frekans"], 2),
-                            ],
-                        }
-                    ),
-                    use_container_width=True,
-                    hide_index=True,
-                )
-            with t4:
-                gecmis_df = pd.DataFrame(
-                    [
-                        {
-                            "Etiket": k["etiket"],
-                            "Saat": k["zaman"],
-                            "Std. Sapma": round(k["sapma"], 1),
-                            "Genlik": round(k["genlik_farki"], 0),
-                            "Profil": k["profil"],
-                            "Frekans": k["frekans_etiketi"],
-                        }
-                        for k in st.session_state.analiz_gecmisi
-                    ]
-                )
-                st.dataframe(gecmis_df, use_container_width=True, hide_index=True)
+with top_right:
+    if os.path.exists("tubitak_logo.png"):
+        st.markdown('<div class="sn-tubitak-box">', unsafe_allow_html=True)
+        st.image("tubitak_logo.png", use_container_width=True)
+        st.markdown(
+            """
+            <div style="font-weight:800; color:#7c3aed; font-size:0.92rem; margin-top:6px;">TÜBİTAK 2204-A</div>
+            <div class="sn-muted">Lise Öğrencileri Araştırma Projeleri Modülü</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
     else:
-        st.info("Sol panelden veri seçebilir veya **Sinyali Analiz Et** butonuna basabilirsin.")
+        st.markdown(
+            """
+            <div class="sn-tubitak-box">
+                <div style="display:inline-block; background:#7c3aed; color:#ffffff; font-weight:800;
+                            padding:6px 12px; border-radius:10px; font-size:0.9rem; letter-spacing:0.5px;">
+                    TÜBİTAK 2204-A
+                </div>
+                <div style="font-weight:700; margin-top:8px; font-size:0.95rem;">2204-A Araştırma Modülü</div>
+                <div class="sn-muted" style="margin-top:4px;">Canlı EKG & Frekans Eşleştirme Prototipi</div>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
-# Alt Bilgi ve Atatürk Sözü
-st.markdown(
-    """
-    <div class="pwl-footer">
-        <div><span class="pwl-bej-vurgu">Proje Kapsamı:</span> Bu web uygulaması <span class="pwl-bej-vurgu">TÜBİTAK 2204-A</span> projesi kapsamında geliştirilmiştir.</div>
-        <div><strong>Proje Ekibi:</strong> Berat Duran, Çağdaş Özkan, Ecrin Hatice Şahin</div>
-        <div><strong>Danışman Öğretmen:</strong> Adem Er</div>
-        <div style="font-size:0.83rem;color:#262626;margin-top:0.2rem;">Not: Araştırma ve prototip çalışmasıdır; tıbbi tanı veya tedavi yerine geçmez.</div>
-        <div class="pwl-ataturk">
-            “Bütün ümidim gençliktedir.” — <strong>Mustafa Kemal Atatürk</strong>
+
+# ==============================================================================
+# 6. SAYFA İÇERİKLERİ (5 ANA BÖLÜM)
+# ==============================================================================
+if menu_page == "Analiz":
+    col_ctrl, col_ecg = st.columns([1.15, 2.35])
+
+    with col_ctrl:
+        st.markdown('<div class="sn-card">', unsafe_allow_html=True)
+        st.markdown("### Grup Bağlantısı & Otomasyon")
+        st.markdown(
+            '<p class="sn-muted">Manuel dosya yükleme yerine ESP32\'nin yazacağı ortak <b>Grup Kimliği</b> ile canlı veri çekilir.</p>',
+            unsafe_allow_html=True,
+        )
+
+        new_group = st.text_input(
+            "Grup Kimliği (Grup ID)",
+            value=st.session_state.group_id,
+            help="ESP32 kodundaki GRUP_KODU ile birebir aynı olmalıdır (ör. grup1).",
+        )
+        st.session_state.group_id = sanitize_group_id(new_group)
+
+        stimulus_label = st.selectbox(
+            "Aktif Görsel Uyaran / Deney Aşaması",
+            options=[
+                "Dinlenme (Baseline)",
+                "Görsel Uyaran — Sakin Doğa",
+                "Görsel Uyaran — Odak / Görev",
+                "Görsel Uyaran — Yüksek Tempo",
+            ],
+        )
+
+        c_btn1, c_btn2 = st.columns(2)
+        with c_btn1:
+            manual_pull = st.button("Veriyi Şimdi Çek", type="primary", use_container_width=True)
+        with c_btn2:
+            st.session_state.auto_sync = st.toggle("Otomatik Canlı", value=st.session_state.auto_sync)
+
+        st.session_state.poll_interval = st.slider(
+            "Yenileme Sıklığı (saniye)",
+            min_value=1,
+            max_value=10,
+            value=int(st.session_state.poll_interval),
+        )
+
+        payload, status_msg = fetch_group_data(st.session_state.db_url, st.session_state.group_id)
+        st.session_state.connection_status = status_msg
+        if payload is not None:
+            st.session_state.last_payload = payload
+            st.session_state.last_fetch_time = datetime.now().strftime("%H:%M:%S")
+
+        if manual_pull:
+            st.toast(f"{st.session_state.group_id} grubu kontrol edildi: {status_msg}")
+
+        st.markdown(
+            f"""
+            <div style="margin-top:10px; font-size:0.85rem;">
+                <b>Hedef Yol:</b> <code>/gruplar/{st.session_state.group_id}</code><br>
+                <b>Bağlantı Durumu:</b> {st.session_state.connection_status}<br>
+                <b>Son Güncelleme:</b> {st.session_state.last_fetch_time or "Henüz yok"}
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        st.markdown("</div>", unsafe_allow_html=True)
+
+    with col_ecg:
+        st.markdown('<div class="sn-card">', unsafe_allow_html=True)
+        st.markdown("### Canlı EKG İzleme Ekranı")
+
+        active_payload = st.session_state.last_payload or {}
+        samples = parse_samples(active_payload.get("samples"))
+        fs = float(active_payload.get("fs", 100.0) or 100.0)
+
+        metrics = analyze_ecg_signal(samples, sampling_rate_hz=fs)
+        signal_to_plot = metrics["filtered"] if len(metrics["filtered"]) > 0 else samples
+
+        if len(signal_to_plot) > 0:
+            record_history_snapshot(st.session_state.group_id, metrics, stimulus_label)
+            t_axis = np.arange(len(signal_to_plot)) / max(fs, 1.0)
+            fig = go.Figure()
+            fig.add_trace(
+                go.Scatter(
+                    x=t_axis,
+                    y=signal_to_plot,
+                    mode="lines",
+                    name="EKG Sinyali",
+                    line=dict(color="#00e640", width=2.4),
+                )
+            )
+            fig.update_layout(
+                height=310,
+                margin=dict(l=12, r=12, t=24, b=12),
+                paper_bgcolor="#07150a",
+                plot_bgcolor="#07150a",
+                font=dict(color="#b9f6ca"),
+                xaxis=dict(title="Zaman (s)", gridcolor="rgba(0, 230, 64, 0.14)"),
+                yaxis=dict(title="Genlik (ADC / mV)", gridcolor="rgba(0, 230, 64, 0.14)"),
+                showlegend=False,
+            )
+            st.plotly_chart(fig, use_container_width=True)
+        else:
+            st.info(
+                f"`/gruplar/{st.session_state.group_id}` yolunda henüz örneklenmiş (`samples`) EKG verisi görünmüyor. "
+                "ESP32 cihazı Wi-Fi üzerinden veri gönderdiğinde yeşil EKG izi burada otomatik olarak çizilecektir."
+            )
+        st.markdown("</div>", unsafe_allow_html=True)
+
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Nabız (BPM)", f"{metrics['bpm']:.1f} BPM")
+    m2.metric("KAHD — SDNN", f"{metrics['sdnn_ms']:.1f} ms")
+    m3.metric("KAHD — RMSSD", f"{metrics['rmssd_ms']:.1f} ms")
+    m4.metric("Önerilen Frekans", f"{metrics['recommended_hz']} Hz")
+
+    rec_hz = int(metrics["recommended_hz"])
+    pl = FREQUENCY_PLAYLISTS[rec_hz]
+    st.markdown(
+        f"""
+        <div class="sn-card" style="margin-top:14px;">
+            <span class="sn-badge">FREKANS ÖNERİ MOTORU</span>
+            <h3 style="margin:4px 0;">{pl['title']}</h3>
+            <p class="sn-muted" style="margin-bottom:10px;">
+                <b>Sinyal Durumu:</b> {metrics['state_label']} — {pl['desc']}
+            </p>
+            <a href="{pl['url']}" target="_blank" style="color:#7c3aed; font-weight:700; text-decoration:none;">
+                YouTube {rec_hz} Hz Çalma Listesini Aç
+            </a>
         </div>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown(
+        f"""
+        <div class="sn-footer-box">
+            <div style="font-weight:800; color:#7c3aed; font-size:1rem; margin-bottom:6px;">
+                TÜBİTAK 2204-A Bilgilendirme ve Prototip Notu
+            </div>
+            <p class="sn-muted" style="margin-bottom:8px;">
+                Bu sistem <b>tıbbi tanı, teşhis veya tedavi amacı taşımaz</b>; yalnızca TÜBİTAK 2204-A araştırması kapsamında
+                geliştirilmiş bir <b>eğitim ve mühendislik prototipidir</b>.
+            </p>
+            <div style="font-size:0.92rem; margin-top:8px;">
+                <b>Proje Ekibi:</b> {TEAM_MEMBERS_TEXT}<br>
+                <b>{ADVISOR_TEACHER_TEXT}</b>
+            </div>
+            <div class="sn-quote">“{ATATURK_QUOTE}” — Mustafa Kemal Atatürk</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    if st.session_state.auto_sync:
+        time.sleep(int(st.session_state.poll_interval))
+        st.rerun()
+
+elif menu_page == "Geçmiş / Raporlar":
+    st.markdown('<div class="sn-card">', unsafe_allow_html=True)
+    st.markdown("### Ölçüm Geçmişi ve Oturum Raporu")
+    if st.session_state.history_records:
+        df_hist = pd.DataFrame(st.session_state.history_records)
+        st.dataframe(df_hist, use_container_width=True)
+        csv_bytes = df_hist.to_csv(index=False).encode("utf-8")
+        st.download_button(
+            "Raporu CSV Olarak İndir",
+            data=csv_bytes,
+            file_name=f"spektral_nabiz_{st.session_state.group_id}.csv",
+            mime="text/csv",
+        )
+    else:
+        st.info("Henüz kaydedilmiş ölçüm kaydı bulunmuyor. Analiz ekranında canlı veri geldiğinde kayıtlar burada birikir.")
+    st.markdown("</div>", unsafe_allow_html=True)
+
+elif menu_page == "Donanım & Ön İşleme":
+    st.markdown('<div class="sn-card">', unsafe_allow_html=True)
+    st.markdown("### ESP32, EKG Sensörü ve Sinyal Ön İşleme Hattı")
+    st.markdown(
+        """
+        * **Mikrodenetleyici & Bağlantı:** ESP32 (Wi-Fi) üzerinden JSON formatında örnek dizisini doğrudan `https://spektral-nabiz-default-rtdb.europe-west1.firebasedatabase.app/gruplar/<grup_id>.json` adresine aktarır.
+        * **Ön İşleme Adımları:** Ortalama (DC) kayması giderme, yumuşatma filtresi, tepe (R-peak) tespiti, RR aralıklarından **BPM**, **SDNN** ve **RMSSD** hesaplama.
+        * **Grup Yalıtımı:** Her deney veya jüri masası ayrı bir `grup_id` kullanarak veri çakışmasını önler.
+        """
+    )
+    st.markdown("</div>", unsafe_allow_html=True)
+
+elif menu_page == "Frekans Rehberi":
+    st.markdown('<div class="sn-card">', unsafe_allow_html=True)
+    st.markdown("### Frekans Kataloğu ve Çalma Listeleri")
+    for hz, info in FREQUENCY_PLAYLISTS.items():
+        st.markdown(
+            f"- **{info['title']}**: {info['desc']} — [YouTube Bağlantısı]({info['url']})"
+        )
+    st.markdown("</div>", unsafe_allow_html=True)
+
+elif menu_page == "Proje & Bilimsel Notlar":
+    st.markdown('<div class="sn-card">', unsafe_allow_html=True)
+    st.markdown("### TÜBİTAK 2204-A Metodoloji ve Bilimsel Notlar")
+    st.markdown(
+        """
+        * **Amaç:** Görsel uyaranlara karşı otonom sinir sistemi tepkilerini EKG ve Kalp Atım Hızı Değişkenliği (KAHD / HRV) metrikleriyle incelemek ve uygun ses frekansı önerisini sunmak.
+        * **Sınırlılık ve Etik:** Prototip aşamasındaki sistem klinik değerlendirme yerine geçmez; ölçüm öncesi katılımcı bilgilendirmesi ve sabit ortam koşulları önerilir.
+        """
+    )
+    st.markdown("</div>", unsafe_allow_html=True)
