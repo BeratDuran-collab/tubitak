@@ -9,14 +9,6 @@ import plotly.graph_objects as go
 import requests
 import streamlit as st
 
-try:
-    from PIL import Image
-
-    HAS_PIL = True
-except ImportError:
-    Image = None  # type: ignore[assignment]
-    HAS_PIL = False
-
 # ==============================================================================
 # 1. PROJE SABITLERI VE KONFIGURASYON
 # ==============================================================================
@@ -30,14 +22,14 @@ TEAM_CONTRIBUTIONS: List[Dict[str, str]] = [
     {
         "name": "Berat Duran",
         "role": (
-            "Web arayüzünün mimarisi, görülen profesyonel iş akışları, "
+            "Web arayüzünün mimarisi, görülen tüm profesyonel iş akışları, "
             "canlı veri entegrasyonu ve uçtan uca yazılım kodlaması"
         ),
     },
     {
         "name": "Çağdaş Özkan",
         "role": (
-            "Donanım bağlantıları, elektrik/elektronik işlemleri, devre montajı ve "
+            "Donanım bağlantıları, lehimleme işlemleri, devre montajı ve "
             "fiziksel sensör/ekran hattının sahaya hazırlanması"
         ),
     },
@@ -53,13 +45,46 @@ TEAM_CONTRIBUTIONS: List[Dict[str, str]] = [
 ADVISOR_TEACHER_TEXT = "Danışman Öğretmen: Adem Er"
 ATATURK_QUOTE = "Bütün ümidim gençliktedir."
 
-TUBITAK_OFFICIAL_SVG = (
-    '<svg width="136" height="44" viewBox="0 0 136 44" fill="none" '
-    'xmlns="http://www.w3.org/2000/svg" aria-label="TÜBİTAK">'
-    '<rect x="1" y="1" width="134" height="42" rx="8" fill="#ffffff" stroke="#1b365d" stroke-width="1.5"/>'
-    '<text x="68" y="28" text-anchor="middle" fill="#1b365d" font-size="18" '
-    'font-weight="900" font-family="Arial, Helvetica, sans-serif" letter-spacing="0.6">TÜBİTAK</text>'
-    '<circle cx="122" cy="12" r="3.5" fill="#e30613"/>'
+# Görseldeki TÜBİTAK logosunun metinsiz geometrisi: üstte halkalı daire,
+# altta ters üçgen; koyu temada tam görünürlük için beyaz ağırlıklı ve
+# kırmızı-beyaz ton geçişli.
+TUBITAK_EMBLEM_SVG = (
+    '<svg width="98" height="98" viewBox="0 0 120 120" fill="none" '
+    'xmlns="http://www.w3.org/2000/svg" aria-label="TÜBİTAK Amblemi">'
+    "<defs>"
+    '<linearGradient id="tbWhiteShell" x1="16" y1="38" x2="104" y2="106" gradientUnits="userSpaceOnUse">'
+    '<stop offset="0%" stop-color="#ffffff"/>'
+    '<stop offset="68%" stop-color="#f8fafc"/>'
+    '<stop offset="90%" stop-color="#fee2e2"/>'
+    '<stop offset="100%" stop-color="#fca5a5"/>'
+    "</linearGradient>"
+    '<linearGradient id="tbCrimsonMist" x1="26" y1="8" x2="94" y2="62" gradientUnits="userSpaceOnUse">'
+    '<stop offset="0%" stop-color="#ef4444"/>'
+    '<stop offset="48%" stop-color="#f87171"/>'
+    '<stop offset="82%" stop-color="#fecaca"/>'
+    '<stop offset="100%" stop-color="#ffffff"/>'
+    "</linearGradient>"
+    '<clipPath id="tbClipTop">'
+    '<rect x="0" y="0" width="120" height="44"/>'
+    "</clipPath>"
+    '<clipPath id="tbClipBottom">'
+    '<rect x="0" y="44" width="120" height="76"/>'
+    "</clipPath>"
+    "</defs>"
+    '<polygon points="10,44 110,44 60,110" fill="url(#tbWhiteShell)"/>'
+    '<g clip-path="url(#tbClipTop)">'
+    '<circle cx="60" cy="44" r="28.5" fill="url(#tbCrimsonMist)"/>'
+    '<circle cx="60" cy="44" r="32.5" stroke="#ffffff" stroke-width="3.2"/>'
+    '<circle cx="60" cy="44" r="37.2" stroke="url(#tbCrimsonMist)" stroke-width="3.6"/>'
+    '<circle cx="60" cy="44" r="41.8" stroke="#ffffff" stroke-width="3.0"/>'
+    "</g>"
+    '<g clip-path="url(#tbClipBottom)">'
+    '<circle cx="60" cy="44" r="28.5" fill="url(#tbWhiteShell)"/>'
+    '<circle cx="60" cy="44" r="32.5" stroke="#0f1117" stroke-width="3.2"/>'
+    '<circle cx="60" cy="44" r="37.2" stroke="url(#tbCrimsonMist)" stroke-width="3.6"/>'
+    '<circle cx="60" cy="44" r="41.8" stroke="#0f1117" stroke-width="3.0"/>'
+    "</g>"
+    '<line x1="25" y1="44" x2="95" y2="44" stroke="url(#tbCrimsonMist)" stroke-width="2.0"/>'
     "</svg>"
 )
 
@@ -160,7 +185,7 @@ if "group_id" not in st.session_state:
 if "db_url" not in st.session_state:
     st.session_state.db_url = FIREBASE_DB_URL
 if "theme_mode" not in st.session_state:
-    st.session_state.theme_mode = "Açık"
+    st.session_state.theme_mode = "Koyu"
 if "active_page" not in st.session_state:
     st.session_state.active_page = "Analiz"
 if "auto_sync" not in st.session_state:
@@ -169,6 +194,14 @@ if "poll_interval" not in st.session_state:
     st.session_state.poll_interval = 2
 if "use_test_signal" not in st.session_state:
     st.session_state.use_test_signal = False
+if "smooth_stream" not in st.session_state:
+    st.session_state.smooth_stream = True
+if "stream_window_samples" not in st.session_state:
+    st.session_state.stream_window_samples = 400
+if "stream_buffer" not in st.session_state:
+    st.session_state.stream_buffer = []
+if "last_seq_seen" not in st.session_state:
+    st.session_state.last_seq_seen = None
 if "last_payload" not in st.session_state:
     st.session_state.last_payload = None
 if "last_fetch_time" not in st.session_state:
@@ -183,22 +216,8 @@ if "subject_records" not in st.session_state:
     st.session_state.subject_records = []
 
 
-def load_transparent_logo(path: str, threshold: int = 242) -> Any:
-    if not HAS_PIL or Image is None:
-        return path
-    try:
-        img = Image.open(path).convert("RGBA")
-        arr = np.array(img, dtype=np.uint8)
-        r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
-        white_mask = (r >= threshold) & (g >= threshold) & (b >= threshold)
-        arr[white_mask, 3] = 0
-        return Image.fromarray(arr, mode="RGBA")
-    except Exception:
-        return path
-
-
 # ==============================================================================
-# 2. TASARIM (BEYAZ ZEMİN, MOR YUVARLATILMIŞ KARTLAR, GÖLGELER, MONOKROM SVG)
+# 2. TASARIM (MOR YUVARLATILMIŞ KARTLAR, GÖLGELER, MONOKROM SVG)
 # ==============================================================================
 def apply_theme_css(theme_mode: str) -> None:
     if theme_mode == "Koyu":
@@ -270,7 +289,7 @@ def apply_theme_css(theme_mode: str) -> None:
                 border-radius: 16px;
                 padding: 18px 20px;
                 box-shadow: {shadow_css};
-                margin-bottom: 16px;
+                margin-bottom: 14px;
             }}
             .sn-title {{
                 font-size: 1.85rem;
@@ -306,7 +325,7 @@ def apply_theme_css(theme_mode: str) -> None:
                 background: {card_bg};
                 border: 1.5px solid {border_purple};
                 border-radius: 16px;
-                padding: 14px;
+                padding: 12px 14px;
                 box-shadow: {shadow_css};
                 text-align: center;
             }}
@@ -324,7 +343,7 @@ def apply_theme_css(theme_mode: str) -> None:
                 border-radius: 16px;
                 padding: 20px 24px;
                 box-shadow: {shadow_css};
-                margin-top: 24px;
+                margin-top: 20px;
             }}
             .sn-quote {{
                 font-size: 1.15rem;
@@ -360,7 +379,7 @@ def apply_theme_css(theme_mode: str) -> None:
 
 
 # ==============================================================================
-# 3. FİREBASE VERİ ÇEKME, KALİTE KONTROLÜ VE SİNYAL İŞLEME
+# 3. FİREBASE VERİ ÇEKME, PÜRÜZSÜZLEŞTİRME, KALİTE KONTROLÜ VE ANALİZ
 # ==============================================================================
 def sanitize_group_id(raw_id: str) -> str:
     cleaned = "".join(ch for ch in raw_id.strip().lower() if ch.isalnum() or ch in ("_", "-"))
@@ -398,6 +417,40 @@ def parse_samples(samples_raw: Any) -> np.ndarray:
     return np.array([], dtype=float)
 
 
+def ingest_stream_samples(new_samples: np.ndarray, seq_val: Optional[Any], max_len: int = 400) -> np.ndarray:
+    if new_samples.size == 0:
+        return np.array(st.session_state.stream_buffer[-max_len:], dtype=float)
+
+    seq_num: Optional[float] = None
+    if seq_val is not None:
+        try:
+            seq_num = float(seq_val)
+        except (ValueError, TypeError):
+            seq_num = None
+
+    if seq_num is not None and st.session_state.last_seq_seen is not None:
+        if seq_num <= st.session_state.last_seq_seen:
+            return np.array(st.session_state.stream_buffer[-max_len:], dtype=float)
+
+    if seq_num is not None:
+        st.session_state.last_seq_seen = seq_num
+
+    # Yeni gelen paketi mevcut kayan tampona ekleyerek akışı kesintisiz sürdürür
+    combined = st.session_state.stream_buffer + new_samples.tolist()
+    st.session_state.stream_buffer = combined[-max_len:]
+    return np.array(st.session_state.stream_buffer, dtype=float)
+
+
+def smooth_ecg_stream(samples: np.ndarray, sampling_rate_hz: float, enabled: bool = True) -> np.ndarray:
+    if samples.size < 5 or not enabled:
+        return samples
+    # Kısa pencere hareketli ortalama ile ADC mikro-titremelerini pürüzsüzleştirir
+    win = max(2, min(7, int(round(sampling_rate_hz * 0.025))))
+    kernel = np.ones(win, dtype=float) / float(win)
+    padded = np.pad(samples, (win // 2, win - 1 - win // 2), mode="edge")
+    return np.convolve(padded, kernel, mode="valid")
+
+
 def generate_test_ecg_payload(fs: float = 100.0, duration_sec: float = 4.0) -> Dict[str, Any]:
     t = np.arange(0, duration_sec, 1.0 / fs)
     heart_rate_hz = 1.2  # ~72 BPM
@@ -407,9 +460,16 @@ def generate_test_ecg_payload(fs: float = 100.0, duration_sec: float = 4.0) -> D
     r_wave = 1.35 * np.exp(-((phase - 0.30) / 0.015) ** 2)
     s_wave = -0.30 * np.exp(-((phase - 0.32) / 0.012) ** 2)
     t_wave = 0.32 * np.exp(-((phase - 0.52) / 0.055) ** 2)
-    noise = np.random.normal(0, 0.03, size=len(t))
+    noise = np.random.normal(0, 0.025, size=len(t))
     ecg = 2048.0 + 700.0 * (p_wave + q_wave + r_wave + s_wave + t_wave + noise)
-    return {"samples": ecg.tolist(), "fs": fs, "timestamp": int(time.time()), "source": "test_mode"}
+    next_seq = (st.session_state.last_seq_seen or 0) + 1
+    return {
+        "samples": ecg.tolist(),
+        "fs": fs,
+        "seq": next_seq,
+        "timestamp": int(time.time()),
+        "source": "test_mode",
+    }
 
 
 def fetch_group_data(db_url: str, group_id: str) -> Tuple[Optional[Dict[str, Any]], str, bool]:
@@ -417,7 +477,7 @@ def fetch_group_data(db_url: str, group_id: str) -> Tuple[Optional[Dict[str, Any
     clean_group = sanitize_group_id(group_id)
     endpoint = f"{clean_url}/gruplar/{clean_group}.json"
     try:
-        resp = requests.get(endpoint, timeout=5)
+        resp = requests.get(endpoint, timeout=4)
         if resp.status_code != 200:
             return None, f"HTTP {resp.status_code} yanıtı", False
         data = resp.json()
@@ -564,12 +624,23 @@ def complete_subject_measurement(subject_num: int, metrics: Dict[str, Any], stim
     st.session_state.subject_index = subject_num + 1
 
 
+def reset_subjects_and_ecg_trace() -> None:
+    st.session_state.subject_records = []
+    st.session_state.subject_index = 1
+    st.session_state.stream_buffer = []
+    st.session_state.last_seq_seen = None
+    st.session_state.last_payload = None
+    st.session_state.last_fetch_time = None
+    st.session_state.last_fetch_epoch = None
+    st.session_state.use_test_signal = False
+
+
 # ==============================================================================
 # 4. SOL PENCERE (SIDEBAR) — EMOJİSİZ, MONOKROM ÇİZGİ SVG MENÜ
 # ==============================================================================
 with st.sidebar:
     if os.path.exists("logo.png"):
-        st.image(load_transparent_logo("logo.png"), width=68)
+        st.image("logo.png", width=68)
 
     st.markdown(f'<div class="sn-sidebar-brand">{PROJECT_TITLE}</div>', unsafe_allow_html=True)
     st.markdown(f'<div class="sn-sidebar-sub">{PROJECT_SUBTITLE}</div>', unsafe_allow_html=True)
@@ -608,7 +679,7 @@ apply_theme_css(st.session_state.theme_mode)
 
 
 # ==============================================================================
-# 5. ÜST BAŞLIK VE SAĞ PENCERE TÜBİTAK 2204-A LOGOSU
+# 5. ÜST BAŞLIK VE SAĞ PENCERE TÜBİTAK 2204-A AMBLEMİ
 # ==============================================================================
 top_left, top_right = st.columns([3.5, 1.15])
 
@@ -616,7 +687,6 @@ with top_left:
     st.markdown(
         f"""
         <div class="sn-card">
-            <span class="sn-badge">CANLI ESP32 → FİREBASE → STREAMLIT KÖPRÜSÜ</span>
             <h1 class="sn-title">{PROJECT_TITLE}</h1>
             <p class="sn-subtitle">{PROJECT_SUBTITLE}</p>
         </div>
@@ -625,41 +695,28 @@ with top_left:
     )
 
 with top_right:
-    if os.path.exists("tubitak_logo.png"):
-        st.markdown('<div class="sn-tubitak-box">', unsafe_allow_html=True)
-        st.image(load_transparent_logo("tubitak_logo.png"), width=92)
-        st.markdown(
-            """
-            <div style="font-weight:800; color:#1b365d; font-size:0.92rem; margin-top:6px;">TÜBİTAK 2204-A</div>
-            <div class="sn-muted">Lise Öğrencileri Araştırma Projeleri</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-    else:
-        st.markdown(
-            f"""
-            <div class="sn-tubitak-box">
-                <div style="display:flex; justify-content:center;">{TUBITAK_OFFICIAL_SVG}</div>
-                <div style="font-weight:800; color:#1b365d; font-size:0.92rem; margin-top:6px;">TÜBİTAK 2204-A</div>
-                <div class="sn-muted">Lise Öğrencileri Araştırma Projeleri</div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+    st.markdown(
+        f"""
+        <div class="sn-tubitak-box">
+            <div style="display:flex; justify-content:center;">{TUBITAK_EMBLEM_SVG}</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 # ==============================================================================
 # ORTAK CANLI SİNYAL VE METRİK HESAPLAMA
 # ==============================================================================
 active_payload = st.session_state.last_payload or {}
-samples = parse_samples(active_payload.get("samples"))
 fs_raw = active_payload.get("fs", 100.0)
 try:
     fs = float(fs_raw) if fs_raw is not None and float(fs_raw) > 0 else 100.0
 except (ValueError, TypeError):
     fs = 100.0
 
+raw_stream = np.array(st.session_state.stream_buffer[-st.session_state.stream_window_samples :], dtype=float)
+samples = smooth_ecg_stream(raw_stream, sampling_rate_hz=fs, enabled=st.session_state.smooth_stream)
 metrics = analyze_ecg_signal(samples, sampling_rate_hz=fs)
 signal_to_plot = metrics["filtered"] if len(metrics["filtered"]) > 0 else samples
 
@@ -717,6 +774,12 @@ if menu_page == "Analiz":
             value=int(st.session_state.poll_interval),
         )
 
+        st.session_state.smooth_stream = st.toggle(
+            "Canlı Akış Pürüzsüzleştirme (EMA/Pencere)",
+            value=st.session_state.smooth_stream,
+            help="Wi-Fi paket geçişlerindeki mikro titreşimleri yumuşatır.",
+        )
+
         st.session_state.use_test_signal = st.toggle(
             "Test Sinyali Modu (Cihaz Yokken)",
             value=st.session_state.use_test_signal,
@@ -732,10 +795,22 @@ if menu_page == "Analiz":
             st.session_state.last_fetch_epoch = time.time()
             if st.session_state.use_test_signal:
                 st.session_state.use_test_signal = False
+            inc_samples = parse_samples(payload.get("samples"))
+            ingest_stream_samples(
+                inc_samples,
+                payload.get("seq", payload.get("timestamp")),
+                max_len=st.session_state.stream_window_samples,
+            )
         elif st.session_state.use_test_signal:
-            st.session_state.last_payload = generate_test_ecg_payload()
+            test_payload = generate_test_ecg_payload()
+            st.session_state.last_payload = test_payload
             st.session_state.last_fetch_time = datetime.now().strftime("%H:%M:%S")
             st.session_state.last_fetch_epoch = time.time()
+            ingest_stream_samples(
+                parse_samples(test_payload.get("samples")),
+                test_payload.get("seq"),
+                max_len=st.session_state.stream_window_samples,
+            )
 
         if manual_pull:
             st.toast(f"{st.session_state.group_id} grubu kontrol edildi: {status_msg}")
@@ -753,6 +828,7 @@ if menu_page == "Analiz":
             <div style="margin-top:10px; font-size:0.85rem;">
                 <b>Sıradaki Denek:</b> Denek {st.session_state.subject_index}<br>
                 <b>Hedef Yol:</b> <code>/gruplar/{st.session_state.group_id}</code><br>
+                <b>Tampon Örnek Sayısı:</b> {len(st.session_state.stream_buffer)} / {st.session_state.stream_window_samples}<br>
                 <b>Yenileme Durumu:</b> {sync_state_text}<br>
                 <b>Bağlantı Durumu:</b> {st.session_state.connection_status}<br>
                 <b>Son Güncelleme:</b> {st.session_state.last_fetch_time or "Henüz yok"}
@@ -897,14 +973,16 @@ elif menu_page == "Geçmiş / Raporlar":
                 )
             with c_clr:
                 if st.button("Tüm Denek Kayıtlarını Sıfırla"):
-                    st.session_state.subject_records = []
-                    st.session_state.subject_index = 1
+                    reset_subjects_and_ecg_trace()
                     st.rerun()
         else:
             st.info(
                 "Henüz tamamlanmış denek kaydı bulunmuyor. Analiz sekmesinde canlı EKG verisi geldiğinde "
                 "<b>Denek 1'i Bitir ve Sonraki Deneğe Geç</b> butonuna basarak ilk kaydı oluşturabilirsiniz."
             )
+            if st.button("EKG Çizgisini Temizle"):
+                reset_subjects_and_ecg_trace()
+                st.rerun()
         st.markdown("</div>", unsafe_allow_html=True)
 
     with rep_right:
@@ -921,7 +999,7 @@ elif menu_page == "Geçmiş / Raporlar":
                 f"RMSSD: {metrics['rmssd_ms']:.1f} ms | Önerilen: {metrics['recommended_hz']} Hz"
             )
         else:
-            st.info("Henüz görüntülenecek canlı EKG sinyali bulunmuyor.")
+            st.info("Kayıtlar temizlendi veya henüz görüntülenecek canlı EKG sinyali bulunmuyor.")
         st.markdown("</div>", unsafe_allow_html=True)
 
 elif menu_page == "Donanım & Ön İşleme":
@@ -929,40 +1007,4 @@ elif menu_page == "Donanım & Ön İşleme":
     st.markdown("### ESP32, EKG Sensörü, OLED Hat ve Sinyal Ön İşleme Mimarisi")
     st.markdown(
         """
-        * **Donanım Katmanı ve Bağlantı Düzeni:** Sistemin temelinde Wi-Fi bağlantılı **ESP32** mikrodenetleyici, biyopotansiyel ölçüm sağlayan **EKG sensör modülü** ve yerel durum/bildirim sunan **I2C OLED ekran** bulunur. Kart üzerindeki tüm `GND` pinleri ortak toprak hattına bağlıdır; `VCC` hattı için `3U3` (`3.3V`) beslemesi breadboard üzerinden ortak hat olarak dağıtılır, I2C hattı için ise `SDA` (`D21`) ve `SCL` (`D22`) pinleri kullanılır. Lehimli ve sabitlenmiş bağlantılar, hareket kaynaklı parazitleri ve temassızlık riskini en aza indirmek üzere düzenlenir.
-        * **Bulut Veri Aktarımı ve Grup İzolasyonu:** ESP32 tarafından toplanan örnek dizisi (`samples`) ve örnekleme frekansı (`fs`), doğrudan `https://spektral-nabiz-default-rtdb.europe-west1.firebasedatabase.app/gruplar/<grup_id>.json` uç noktasına aktarılır. Farklı deney oturumları, katılımcılar veya jüri sunum masaları ayrı `grup_id` düğümleri üzerinden izole edilerek veri karışması önlenir.
-        * **Sinyal Kalitesi Doğrulama ve Ön İşleme Hattı:** Analiz motoru önce örnek sayısını, sinyal varyansını ve ADC doygunluk sınırlarını (`0`–`4095` aralığındaki takılmaları) denetleyerek elektrot temassızlığı veya hatalı sensör verisini tespit eder. Geçerli sinyallerde ortalama (`DC`) bileşeni çıkarılır, kayan pencere yumuşatma filtresi uygulanır, R-tepesi (`R-peak`) adayları belirlenir ve ardışık atım aralıklarından (`RR intervals`) **BPM**, **SDNN (ms)** ve **RMSSD (ms)** parametreleri hesaplanır.
-        """
-    )
-    st.markdown("</div>", unsafe_allow_html=True)
-
-elif menu_page == "Frekans Rehberi":
-    st.markdown('<div class="sn-card">', unsafe_allow_html=True)
-    st.markdown("### Frekans Kataloğu, Uyarlanabilir Eşleştirme ve Dinleme Rehberi")
-    st.markdown(
-        """
-        **Spektral Nabız** frekans öneri modülü, anlık nabız (`BPM`) ve Kalp Atım Hızı Değişkenliği (`SDNN`, `RMSSD`) göstergelerini yorumlayarak kullanıcıya o anki fizyolojik eğilimine karşılık gelen frekans bandını ve ilgili çalma listesini sunar. Bu yapı, görsel uyaranlar veya günlük çalışma/dinlenme süreçleri sırasında kullanıcıya düzenli ve erişilebilir bir işitsel rehber sağlamayı amaçlar.
-        """
-    )
-    for hz, info in FREQUENCY_PLAYLISTS.items():
-        st.markdown(
-            f"- **{info['title']}**: {info['desc']} — [Çalma Listesini Aç]({info['url']})"
-        )
-    st.markdown(
-        """
-        * **Uygulama Notu:** Frekans önerileri klinik müdahale veya tıbbi tedavi yerine geçmez; katılımcının konforunu koruyacak düşük-orta ses seviyesinde ve sakin bir ortamda dinlenmesi önerilir.
-        """
-    )
-    st.markdown("</div>", unsafe_allow_html=True)
-
-elif menu_page == "Proje & Bilimsel Notlar":
-    st.markdown('<div class="sn-card">', unsafe_allow_html=True)
-    st.markdown("### TÜBİTAK 2204-A Metodoloji, Bilimsel Dayanak ve Etik Çerçeve")
-    st.markdown(
-        """
-        * **Araştırma Amacı ve Problem Durumu:** Bu TÜBİTAK 2204-A çalışması, farklı görsel uyaranlar ve zihinsel görevler karşısında otonom sinir sisteminin verdiği tepkileri gerçek zamanlı EKG sinyalleri ve Kalp Atım Hızı Değişkenliği (`KAHD / HRV`) metrikleri üzerinden incelemeyi ve bu duruma uygun ses frekansı önerisini otomatik olarak sunmayı amaçlar.
-        * **Kardiyak Ritim ve KAHD Göstergeleri:** Kalp atım hızı (`BPM`) genel uyarılma düzeyine ilişkin temel bir gösterge sunarken, ardışık atımlar arasındaki zaman farklarının değişkenliğini yansıtan **SDNN** ve **RMSSD** metrikleri otonom düzenleme ve kısa dönemli ritim esnekliği hakkında tamamlayıcı bilgi sağlar.
-        * **Deneysel Protokol ve Etik Sınırlılıklar:** Ölçümler sırasında katılımcının dinlenme (`baseline`) ve uyaran aşamaları arasında tutarlı koşullar sağlanmalı, elektrot yerleşimi ve hareket artefaktları kontrol altında tutulmalıdır. Geliştirilen sistem bir **araştırma ve mühendislik prototipidir**; tıbbi tanı, hastalık tespiti veya klinik tedavi amacıyla kullanılmaz.
-        """
-    )
-    st.markdown("</div>", unsafe_allow_html=True)
+        * **Donanım Katmanı ve Bağlantı Düzeni:** Sistemin temelinde Wi-Fi bağlantılı **ESP32** mikrodenetleyici, biyopotansiyel ölçüm sağlayan **EKG sensör modülü** ve yerel durum/bildirim sunan **I2C OLED ekran** bulunur. Kart üzerindeki tüm `GND` pinleri ortak toprak hattına bağlıdır; `VCC` hattı için `3U3` (`3.3V`) beslemesi breadboard üzerinden ortak
