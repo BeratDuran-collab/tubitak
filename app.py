@@ -13,6 +13,7 @@ import streamlit as st
 # 1. PROJE SABITLERI VE KONFIGURASYON
 # ==============================================================================
 PROJECT_TITLE = "Spektral Nabız"
+PROJECT_TAG = "TÜBİTAK 2204-A"
 PROJECT_SUBTITLE = "TÜBİTAK 2204-A EKG Sinyal Analizi ve Frekans Stüdyosu"
 FIREBASE_DB_URL = "https://spektral-nabiz-default-rtdb.europe-west1.firebasedatabase.app"
 DEFAULT_GROUP_ID = "grup1"
@@ -45,46 +46,20 @@ TEAM_CONTRIBUTIONS: List[Dict[str, str]] = [
 ADVISOR_TEACHER_TEXT = "Danışman Öğretmen: Adem Er"
 ATATURK_QUOTE = "Bütün ümidim gençliktedir."
 
-# Görseldeki TÜBİTAK logosunun metinsiz geometrisi: üstte halkalı daire,
-# altta ters üçgen; koyu temada tam görünürlük için beyaz ağırlıklı ve
-# kırmızı-beyaz ton geçişli.
-TUBITAK_EMBLEM_SVG = (
-    '<svg width="98" height="98" viewBox="0 0 120 120" fill="none" '
-    'xmlns="http://www.w3.org/2000/svg" aria-label="TÜBİTAK Amblemi">'
+ROUND_BRAND_SVG = (
+    '<svg width="56" height="56" viewBox="0 0 64 64" fill="none" '
+    'xmlns="http://www.w3.org/2000/svg" aria-label="Spektral Nabız Yuvarlak İkon">'
     "<defs>"
-    '<linearGradient id="tbWhiteShell" x1="16" y1="38" x2="104" y2="106" gradientUnits="userSpaceOnUse">'
-    '<stop offset="0%" stop-color="#ffffff"/>'
-    '<stop offset="68%" stop-color="#f8fafc"/>'
-    '<stop offset="90%" stop-color="#fee2e2"/>'
-    '<stop offset="100%" stop-color="#fca5a5"/>'
+    '<linearGradient id="snRoundGrad" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">'
+    '<stop offset="0%" stop-color="#8b5cf6"/>'
+    '<stop offset="55%" stop-color="#7c3aed"/>'
+    '<stop offset="100%" stop-color="#4c1d95"/>'
     "</linearGradient>"
-    '<linearGradient id="tbCrimsonMist" x1="26" y1="8" x2="94" y2="62" gradientUnits="userSpaceOnUse">'
-    '<stop offset="0%" stop-color="#ef4444"/>'
-    '<stop offset="48%" stop-color="#f87171"/>'
-    '<stop offset="82%" stop-color="#fecaca"/>'
-    '<stop offset="100%" stop-color="#ffffff"/>'
-    "</linearGradient>"
-    '<clipPath id="tbClipTop">'
-    '<rect x="0" y="0" width="120" height="44"/>'
-    "</clipPath>"
-    '<clipPath id="tbClipBottom">'
-    '<rect x="0" y="44" width="120" height="76"/>'
-    "</clipPath>"
     "</defs>"
-    '<polygon points="10,44 110,44 60,110" fill="url(#tbWhiteShell)"/>'
-    '<g clip-path="url(#tbClipTop)">'
-    '<circle cx="60" cy="44" r="28.5" fill="url(#tbCrimsonMist)"/>'
-    '<circle cx="60" cy="44" r="32.5" stroke="#ffffff" stroke-width="3.2"/>'
-    '<circle cx="60" cy="44" r="37.2" stroke="url(#tbCrimsonMist)" stroke-width="3.6"/>'
-    '<circle cx="60" cy="44" r="41.8" stroke="#ffffff" stroke-width="3.0"/>'
-    "</g>"
-    '<g clip-path="url(#tbClipBottom)">'
-    '<circle cx="60" cy="44" r="28.5" fill="url(#tbWhiteShell)"/>'
-    '<circle cx="60" cy="44" r="32.5" stroke="#0f1117" stroke-width="3.2"/>'
-    '<circle cx="60" cy="44" r="37.2" stroke="url(#tbCrimsonMist)" stroke-width="3.6"/>'
-    '<circle cx="60" cy="44" r="41.8" stroke="#0f1117" stroke-width="3.0"/>'
-    "</g>"
-    '<line x1="25" y1="44" x2="95" y2="44" stroke="url(#tbCrimsonMist)" stroke-width="2.0"/>'
+    '<circle cx="32" cy="32" r="30" fill="url(#snRoundGrad)" stroke="#c4b5fd" stroke-width="2.2"/>'
+    '<circle cx="32" cy="32" r="23" stroke="rgba(255,255,255,0.22)" stroke-width="1.2"/>'
+    '<polyline points="11,33 19,33 23,22 28,44 33,18 38,40 42,33 53,33" '
+    'stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>'
     "</svg>"
 )
 
@@ -175,7 +150,8 @@ LINE_ICONS_SVG: Dict[str, str] = {
 }
 
 st.set_page_config(
-    page_title=f"{PROJECT_TITLE} | {PROJECT_SUBTITLE}",
+    page_title=f"{PROJECT_TITLE} | {PROJECT_TAG}",
+    page_icon="🟣",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -217,7 +193,7 @@ if "subject_records" not in st.session_state:
 
 
 # ==============================================================================
-# 2. TASARIM (MOR YUVARLATILMIŞ KARTLAR, GÖLGELER, MONOKROM SVG)
+# 2. TASARIM (%75 GÖRÜNÜM UYUMLU, YUVARLATILMIŞ KARTLAR, YUVARLAK İKON)
 # ==============================================================================
 def apply_theme_css(theme_mode: str) -> None:
     if theme_mode == "Koyu":
@@ -244,23 +220,40 @@ def apply_theme_css(theme_mode: str) -> None:
                 background-color: {bg_main};
                 color: {text_main};
             }}
+            .block-container {{
+                max-width: 1680px;
+                padding-top: 1.1rem;
+                padding-bottom: 2rem;
+                padding-left: 1.8rem;
+                padding-right: 1.8rem;
+            }}
             [data-testid="stSidebar"] {{
                 background-color: {card_bg};
                 border-right: 1.5px solid rgba(124, 58, 237, 0.25);
             }}
+            [data-testid="stSidebar"] img {{
+                border-radius: 50% !important;
+                width: 56px !important;
+                height: 56px !important;
+                object-fit: cover !important;
+            }}
+            .sn-round-icon {{
+                width: 56px;
+                height: 56px;
+                border-radius: 50%;
+                overflow: hidden;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                margin-bottom: 6px;
+                box-shadow: {shadow_css};
+            }}
             .sn-sidebar-brand {{
-                font-size: 1.35rem;
+                font-size: 1.3rem;
                 font-weight: 800;
                 color: {text_main};
-                margin: 6px 0 2px 0;
+                margin: 4px 0 6px 0;
                 letter-spacing: -0.01em;
-            }}
-            .sn-sidebar-sub {{
-                font-size: 0.82rem;
-                font-weight: 600;
-                color: {border_purple};
-                line-height: 1.35;
-                margin-bottom: 8px;
             }}
             .sn-nav-label {{
                 font-size: 0.78rem;
@@ -283,6 +276,37 @@ def apply_theme_css(theme_mode: str) -> None:
                 flex-shrink: 0;
                 color: {mono_stroke};
             }}
+            .sn-banner-card {{
+                background-color: {card_bg};
+                border: 1.5px solid {border_purple};
+                border-radius: 16px;
+                padding: 15px 22px;
+                box-shadow: {shadow_css};
+                margin-bottom: 16px;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 16px;
+                flex-wrap: wrap;
+            }}
+            .sn-banner-left {{
+                display: flex;
+                align-items: center;
+                gap: 14px;
+            }}
+            .sn-banner-title {{
+                font-size: 1.75rem;
+                font-weight: 800;
+                color: {text_main};
+                margin: 0;
+                line-height: 1.15;
+            }}
+            .sn-banner-tag {{
+                font-size: 1.75rem;
+                font-weight: 800;
+                color: {border_purple};
+                line-height: 1.15;
+            }}
             .sn-card {{
                 background-color: {card_bg};
                 border: 1.5px solid {border_purple};
@@ -291,28 +315,29 @@ def apply_theme_css(theme_mode: str) -> None:
                 box-shadow: {shadow_css};
                 margin-bottom: 14px;
             }}
-            .sn-title {{
-                font-size: 1.85rem;
+            .sn-emotion-card {{
+                background-color: {card_bg};
+                border: 1.5px solid {border_purple};
+                border-radius: 16px;
+                padding: 18px 22px;
+                box-shadow: {shadow_css};
+                margin-top: 10px;
+                margin-bottom: 14px;
+            }}
+            .sn-emotion-title {{
+                font-size: 1.18rem;
                 font-weight: 800;
                 color: {text_main};
-                margin: 0;
-                line-height: 1.2;
-            }}
-            .sn-subtitle {{
-                font-size: 0.95rem;
-                font-weight: 600;
-                color: {border_purple};
-                margin-top: 4px;
-                margin-bottom: 0;
+                margin: 4px 0 6px 0;
             }}
             .sn-muted {{
                 color: {text_muted};
-                font-size: 0.88rem;
+                font-size: 0.9rem;
                 line-height: 1.55;
             }}
             .sn-badge {{
                 display: inline-block;
-                background: rgba(124, 58, 237, 0.10);
+                background: rgba(124, 58, 237, 0.12);
                 border: 1px solid {border_purple};
                 color: {border_purple};
                 font-weight: 700;
@@ -321,16 +346,8 @@ def apply_theme_css(theme_mode: str) -> None:
                 border-radius: 999px;
                 margin-bottom: 8px;
             }}
-            .sn-tubitak-box {{
-                background: {card_bg};
-                border: 1.5px solid {border_purple};
-                border-radius: 16px;
-                padding: 12px 14px;
-                box-shadow: {shadow_css};
-                text-align: center;
-            }}
             .sn-team-item {{
-                background: rgba(124, 58, 237, 0.04);
+                background: rgba(124, 58, 237, 0.05);
                 border: 1px solid rgba(124, 58, 237, 0.25);
                 border-radius: 12px;
                 padding: 10px 14px;
@@ -343,7 +360,7 @@ def apply_theme_css(theme_mode: str) -> None:
                 border-radius: 16px;
                 padding: 20px 24px;
                 box-shadow: {shadow_css};
-                margin-top: 20px;
+                margin-top: 14px;
             }}
             .sn-quote {{
                 font-size: 1.15rem;
@@ -379,7 +396,7 @@ def apply_theme_css(theme_mode: str) -> None:
 
 
 # ==============================================================================
-# 3. FİREBASE VERİ ÇEKME, PÜRÜZSÜZLEŞTİRME, KALİTE KONTROLÜ VE ANALİZ
+# 3. FİREBASE VERİ ÇEKME, PÜRÜZSÜZLEŞTİRME, DUYGU & SİNYAL ANALİZİ
 # ==============================================================================
 def sanitize_group_id(raw_id: str) -> str:
     cleaned = "".join(ch for ch in raw_id.strip().lower() if ch.isalnum() or ch in ("_", "-"))
@@ -498,9 +515,56 @@ def assess_signal_quality(samples: np.ndarray) -> Tuple[str, bool]:
     return "İyi", True
 
 
-def analyze_ecg_signal(samples: np.ndarray, sampling_rate_hz: float = 100.0) -> Dict[str, Any]:
+def derive_subject_emotion(
+    bpm: float,
+    sdnn_ms: float,
+    rmssd_ms: float,
+    stimulus: str,
+    is_valid: bool,
+    quality_label: str,
+) -> Tuple[str, str]:
+    if not is_valid:
+        return (
+            "Sinyal Bekleniyor / Temas Kontrolü",
+            f"Canlı EKG ölçümü henüz kararlı değil ({quality_label}). Deneyin duygusal tepkisini doğru yorumlamak için elektrot temasını kontrol edin.",
+        )
+
+    if bpm >= 95 or rmssd_ms < 22:
+        return (
+            "Gerginlik ve Yüksek Uyarılma Eğilimi",
+            f"{stimulus} aşamasında nabzın ({bpm:.1f} BPM) yükselmesi ve kısa dönem değişkenliğin ({rmssd_ms:.1f} ms) düşmesi, deneğin uyarana karşı gerginlik veya zihinsel zorlanma yaşadığını gösterir.",
+        )
+    if bpm >= 84 or sdnn_ms < 30:
+        return (
+            "Dikkat / Hafif Kaygı veya Baskı Hissi",
+            f"{stimulus} sürecinde otonom uyarılmanın hafif arttığı ({bpm:.1f} BPM, SDNN {sdnn_ms:.1f} ms) görülüyor; denek uyarana odaklanırken hafif stres veya heyecan hissediyor olabilir.",
+        )
+    if bpm < 60:
+        return (
+            "Derin Sakinlik ve Durağanlık",
+            f"{stimulus} sırasında kalp hızının ({bpm:.1f} BPM) düşük seyretmesi, deneğin oldukça sakin ve içe dönük bir ruh halinde olduğunu gösterir.",
+        )
+    if 62 <= bpm <= 82 and sdnn_ms >= 35:
+        return (
+            "Sakin, Dengeli ve Uyumlu Duygu Durumu",
+            f"{stimulus} boyunca nabız ({bpm:.1f} BPM) ve değişkenlik ({sdnn_ms:.1f} ms) dengeli bir seyir izliyor; denek uyarana uyumlu, huzurlu ve kontrollü bir tepki veriyor.",
+        )
+    return (
+        "Dengeli ve Odaklı Ritim",
+        f"{stimulus} aşamasında ritim kararlı ({bpm:.1f} BPM); denek mevcut uyaranı dengeli ve kontrollü bir zihinsel durumla takip ediyor.",
+    )
+
+
+def analyze_ecg_signal(
+    samples: np.ndarray,
+    sampling_rate_hz: float = 100.0,
+    stimulus: str = "Dinlenme (Baseline)",
+) -> Dict[str, Any]:
     quality_label, is_valid = assess_signal_quality(samples)
     if not is_valid:
+        emotion_title, emotion_desc = derive_subject_emotion(
+            0.0, 0.0, 0.0, stimulus, False, quality_label
+        )
         return {
             "bpm": 0.0,
             "sdnn_ms": 0.0,
@@ -508,6 +572,8 @@ def analyze_ecg_signal(samples: np.ndarray, sampling_rate_hz: float = 100.0) -> 
             "filtered": samples,
             "recommended_hz": 432,
             "state_label": quality_label,
+            "emotion_title": emotion_title,
+            "emotion_desc": emotion_desc,
             "quality": quality_label,
             "is_valid": False,
         }
@@ -562,6 +628,10 @@ def analyze_ecg_signal(samples: np.ndarray, sampling_rate_hz: float = 100.0) -> 
         rec_hz = 432
         state_label = "Stabil Ritim"
 
+    emotion_title, emotion_desc = derive_subject_emotion(
+        bpm, sdnn_ms, rmssd_ms, stimulus, True, quality_label
+    )
+
     return {
         "bpm": bpm,
         "sdnn_ms": sdnn_ms,
@@ -569,12 +639,14 @@ def analyze_ecg_signal(samples: np.ndarray, sampling_rate_hz: float = 100.0) -> 
         "filtered": filtered,
         "recommended_hz": rec_hz,
         "state_label": state_label,
+        "emotion_title": emotion_title,
+        "emotion_desc": emotion_desc,
         "quality": quality_label,
         "is_valid": True,
     }
 
 
-def build_ecg_figure(signal_to_plot: np.ndarray, fs: float, height: int = 310) -> go.Figure:
+def build_ecg_figure(signal_to_plot: np.ndarray, fs: float, height: int = 300) -> go.Figure:
     t_axis = np.arange(len(signal_to_plot)) / fs
     fig = go.Figure()
     fig.add_trace(
@@ -603,6 +675,7 @@ def complete_subject_measurement(subject_num: int, metrics: Dict[str, Any], stim
     record = {
         "Denek": f"Denek {subject_num}",
         "Uyaran": stimulus,
+        "Duygu Durumu": metrics["emotion_title"],
         "BPM": metrics["bpm"],
         "SDNN (ms)": metrics["sdnn_ms"],
         "RMSSD (ms)": metrics["rmssd_ms"],
@@ -634,14 +707,15 @@ def reset_subjects_and_ecg_trace() -> None:
 
 
 # ==============================================================================
-# 4. SOL PENCERE (SIDEBAR) — EMOJİSİZ, MONOKROM ÇİZGİ SVG MENÜ
+# 4. SOL PENCERE (SIDEBAR) — YUVARLAK İKON & MONOKROM ÇİZGİ SVG MENÜ
 # ==============================================================================
 with st.sidebar:
     if os.path.exists("logo.png"):
-        st.image("logo.png", width=68)
+        st.image("logo.png", width=56)
+    else:
+        st.markdown(f'<div class="sn-round-icon">{ROUND_BRAND_SVG}</div>', unsafe_allow_html=True)
 
     st.markdown(f'<div class="sn-sidebar-brand">{PROJECT_TITLE}</div>', unsafe_allow_html=True)
-    st.markdown(f'<div class="sn-sidebar-sub">{PROJECT_SUBTITLE}</div>', unsafe_allow_html=True)
     st.divider()
 
     st.session_state.theme_mode = st.selectbox(
@@ -677,30 +751,20 @@ apply_theme_css(st.session_state.theme_mode)
 
 
 # ==============================================================================
-# 5. ÜST BAŞLIK VE SAĞ PENCERE TÜBİTAK 2204-A AMBLEMİ
+# 5. ÜST BANNER — SPEKTRAL NABIZ VE TÜBİTAK 2204-A YAN YANA
 # ==============================================================================
-top_left, top_right = st.columns([3.5, 1.15])
-
-with top_left:
-    st.markdown(
-        f"""
-        <div class="sn-card">
-            <h1 class="sn-title">{PROJECT_TITLE}</h1>
-            <p class="sn-subtitle">{PROJECT_SUBTITLE}</p>
+st.markdown(
+    f"""
+    <div class="sn-banner-card">
+        <div class="sn-banner-left">
+            <div class="sn-round-icon" style="margin-bottom:0; width:44px; height:44px;">{ROUND_BRAND_SVG}</div>
+            <h1 class="sn-banner-title">{PROJECT_TITLE}</h1>
         </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-with top_right:
-    st.markdown(
-        f"""
-        <div class="sn-tubitak-box">
-            <div style="display:flex; justify-content:center;">{TUBITAK_EMBLEM_SVG}</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+        <strong class="sn-banner-tag">{PROJECT_TAG}</strong>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
 
 # ==============================================================================
@@ -713,9 +777,10 @@ try:
 except (ValueError, TypeError):
     fs = 100.0
 
+current_stimulus = st.session_state.get("current_stimulus", "Dinlenme (Baseline)")
 raw_stream = np.array(st.session_state.stream_buffer[-st.session_state.stream_window_samples :], dtype=float)
 samples = smooth_ecg_stream(raw_stream, sampling_rate_hz=fs, enabled=st.session_state.smooth_stream)
-metrics = analyze_ecg_signal(samples, sampling_rate_hz=fs)
+metrics = analyze_ecg_signal(samples, sampling_rate_hz=fs, stimulus=current_stimulus)
 signal_to_plot = metrics["filtered"] if len(metrics["filtered"]) > 0 else samples
 
 
@@ -753,6 +818,7 @@ if menu_page == "Analiz":
                 "Görsel Uyaran — Odak / Görev",
                 "Görsel Uyaran — Yüksek Tempo",
             ],
+            key="current_stimulus",
         )
 
         c_btn1, c_btn2 = st.columns(2)
@@ -810,6 +876,11 @@ if menu_page == "Analiz":
                 max_len=st.session_state.stream_window_samples,
             )
 
+        raw_stream = np.array(st.session_state.stream_buffer[-st.session_state.stream_window_samples :], dtype=float)
+        samples = smooth_ecg_stream(raw_stream, sampling_rate_hz=fs, enabled=st.session_state.smooth_stream)
+        metrics = analyze_ecg_signal(samples, sampling_rate_hz=fs, stimulus=stimulus_label)
+        signal_to_plot = metrics["filtered"] if len(metrics["filtered"]) > 0 else samples
+
         if manual_pull:
             st.toast(f"{st.session_state.group_id} grubu kontrol edildi: {status_msg}")
 
@@ -842,7 +913,7 @@ if menu_page == "Analiz":
         st.markdown(f"### Canlı EKG İzleme Ekranı — Denek {st.session_state.subject_index}")
 
         if len(signal_to_plot) > 0:
-            fig = build_ecg_figure(signal_to_plot, fs=fs, height=310)
+            fig = build_ecg_figure(signal_to_plot, fs=fs, height=300)
             st.plotly_chart(fig, use_container_width=True)
             if not metrics["is_valid"]:
                 st.warning(f"Sinyal Kalitesi Uyarısı: {metrics['quality']}. Elektrot temasını ve bağlantıyı kontrol edin.")
@@ -852,7 +923,7 @@ if menu_page == "Analiz":
                 "ESP32 cihazı Wi-Fi üzerinden veri gönderdiğinde yeşil EKG izi burada otomatik olarak çizilecektir."
             )
 
-        finish_col, info_col = st.columns([1.4, 2.6])
+        finish_col, info_col = st.columns([1.45, 2.55])
         with finish_col:
             finish_clicked = st.button(
                 f"Denek {st.session_state.subject_index}'i Bitir ve Sonraki Deneğe Geç",
@@ -874,12 +945,26 @@ if menu_page == "Analiz":
 
         st.markdown("</div>", unsafe_allow_html=True)
 
+    # 1) Canlı EKG izleme ekranından sonra deneyin duygusu
+    st.markdown(
+        f"""
+        <div class="sn-emotion-card">
+            <span class="sn-badge">DENEYİN ANLIK DUYGU DURUMU — DENEK {st.session_state.subject_index}</span>
+            <div class="sn-emotion-title">{metrics['emotion_title']}</div>
+            <p class="sn-muted" style="margin:0;">{metrics['emotion_desc']}</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    # 2) Duygudan sonra Nabız (BPM), KAHD SDNN, KAHD RMSSD, Önerilen Frekans
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("Nabız (BPM)", f"{metrics['bpm']:.1f} BPM")
     m2.metric("KAHD — SDNN", f"{metrics['sdnn_ms']:.1f} ms")
     m3.metric("KAHD — RMSSD", f"{metrics['rmssd_ms']:.1f} ms")
     m4.metric("Önerilen Frekans", f"{metrics['recommended_hz']} Hz")
 
+    # 3) Metriklerden sonra Frekans Öneri Motoru
     rec_hz = int(metrics["recommended_hz"])
     pl = FREQUENCY_PLAYLISTS[rec_hz]
     st.markdown(
@@ -890,7 +975,7 @@ if menu_page == "Analiz":
             <p class="sn-muted" style="margin-bottom:10px;">
                 <b>Sinyal Durumu:</b> {metrics['state_label']} (Kalite: {metrics['quality']}) — {pl['desc']}
             </p>
-            <a href="{pl['url']}" target="_blank" style="color:#7c3aed; font-weight:700; text-decoration:none;">
+            <a href="{pl['url']}" target="_blank" style="color:#8b5cf6; font-weight:700; text-decoration:none;">
                 YouTube {rec_hz} Hz Çalma Listesini Aç
             </a>
         </div>
@@ -898,6 +983,7 @@ if menu_page == "Analiz":
         unsafe_allow_html=True,
     )
 
+    # 4) En altta TÜBİTAK 2204-A Bilgilendirme, Proje Ekibi ve Prototip Notu
     team_html = "".join(
         f'<div class="sn-team-item"><b>{member["name"]}:</b> {member["role"]}</div>'
         for member in TEAM_CONTRIBUTIONS
@@ -906,7 +992,7 @@ if menu_page == "Analiz":
     st.markdown(
         f"""
         <div class="sn-footer-box">
-            <div style="font-weight:800; color:#7c3aed; font-size:1.02rem; margin-bottom:6px;">
+            <div style="font-weight:800; color:#8b5cf6; font-size:1.05rem; margin-bottom:6px;">
                 TÜBİTAK 2204-A Bilgilendirme, Proje Ekibi ve Prototip Notu
             </div>
             <p class="sn-muted" style="margin-bottom:12px;">
@@ -935,8 +1021,8 @@ elif menu_page == "Geçmiş / Raporlar":
         st.markdown("### Denek Bazlı Geçmiş Raporlar (Denek 1, Denek 2, Denek 3...)")
         st.markdown(
             '<p class="sn-muted">Analiz ekranında <b>Deneği Bitir</b> butonuyla aktarılan canlı EKG sonuçları '
-            "denek bazında gruplanarak <b>Denek</b>, <b>Uyaran</b>, <b>BPM</b>, <b>SDNN (ms)</b>, <b>RMSSD (ms)</b>, "
-            "<b>Önerilen Frekans</b>, <b>Durum</b> ve <b>Sinyal Kalitesi</b> bilgileriyle listelenir.</p>",
+            "denek bazında gruplanarak <b>Denek</b>, <b>Uyaran</b>, <b>Duygu Durumu</b>, <b>BPM</b>, <b>SDNN (ms)</b>, "
+            "<b>RMSSD (ms)</b>, <b>Önerilen Frekans</b>, <b>Durum</b> ve <b>Sinyal Kalitesi</b> bilgileriyle listelenir.</p>",
             unsafe_allow_html=True,
         )
 
@@ -948,11 +1034,12 @@ elif menu_page == "Geçmiş / Raporlar":
                     f"""
                     <div class="sn-team-item">
                         <b>{rec["Denek"]}</b> — <b>Uyaran:</b> {rec["Uyaran"]} |
-                        <b>Önerilen Frekans:</b> {rec["Önerilen Frekans"]} |
-                        <b>Durum:</b> {rec["Durum"]}<br>
+                        <b>Duygu:</b> {rec["Duygu Durumu"]} |
+                        <b>Önerilen Frekans:</b> {rec["Önerilen Frekans"]}<br>
                         <span class="sn-muted">
                             BPM: <b>{rec["BPM"]}</b> • SDNN: <b>{rec["SDNN (ms)"]} ms</b> •
-                            RMSSD: <b>{rec["RMSSD (ms)"]} ms</b> • Sinyal Kalitesi: <b>{rec["Sinyal Kalitesi"]}</b>
+                            RMSSD: <b>{rec["RMSSD (ms)"]} ms</b> • Durum: <b>{rec["Durum"]}</b> •
+                            Sinyal Kalitesi: <b>{rec["Sinyal Kalitesi"]}</b>
                         </span>
                     </div>
                     """,
@@ -976,7 +1063,7 @@ elif menu_page == "Geçmiş / Raporlar":
         else:
             st.info(
                 "Henüz tamamlanmış denek kaydı bulunmuyor. Analiz sekmesinde canlı EKG verisi geldiğinde "
-                "<b>Denek 1'i Bitir ve Sonraki Deneğe Geç</b> butonuna basarak ilk kaydı oluşturabilirsiniz."
+                "Denek 1'i Bitir ve Sonraki Deneğe Geç butonuna basarak ilk kaydı oluşturabilirsiniz."
             )
             if st.button("EKG Çizgisini Temizle"):
                 reset_subjects_and_ecg_trace()
@@ -993,8 +1080,9 @@ elif menu_page == "Geçmiş / Raporlar":
         if len(signal_to_plot) > 0:
             st.plotly_chart(build_ecg_figure(signal_to_plot, fs=fs, height=270), use_container_width=True)
             st.caption(
-                f"Son Metrikler — BPM: {metrics['bpm']:.1f} | SDNN: {metrics['sdnn_ms']:.1f} ms | "
-                f"RMSSD: {metrics['rmssd_ms']:.1f} ms | Önerilen: {metrics['recommended_hz']} Hz"
+                f"Son Metrikler — Duygu: {metrics['emotion_title']} | BPM: {metrics['bpm']:.1f} | "
+                f"SDNN: {metrics['sdnn_ms']:.1f} ms | RMSSD: {metrics['rmssd_ms']:.1f} ms | "
+                f"Önerilen: {metrics['recommended_hz']} Hz"
             )
         else:
             st.info("Kayıtlar temizlendi veya henüz görüntülenecek canlı EKG sinyali bulunmuyor.")
