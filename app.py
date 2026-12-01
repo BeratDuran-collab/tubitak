@@ -30,14 +30,14 @@ TEAM_CONTRIBUTIONS: List[Dict[str, str]] = [
     {
         "name": "Berat Duran",
         "role": (
-            "Web arayüzünün mimarisi, görülen tüm profesyonel iş akışları, "
+            "Web arayüzünün mimarisi, görülen profesyonel iş akışları, "
             "canlı veri entegrasyonu ve uçtan uca yazılım kodlaması"
         ),
     },
     {
         "name": "Çağdaş Özkan",
         "role": (
-            "Donanım bağlantıları, lehimleme işlemleri, devre montajı ve "
+            "Donanım bağlantıları, elektrik/elektronik işlemleri, devre montajı ve "
             "fiziksel sensör/ekran hattının sahaya hazırlanması"
         ),
     },
