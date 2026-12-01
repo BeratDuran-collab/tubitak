@@ -220,7 +220,7 @@ def apply_theme_css(theme_mode: str) -> None:
             }}
             .block-container {{
                 max-width: 1680px;
-                padding-top: 1.1rem;
+                padding-top: 1.5rem;
                 padding-bottom: 2rem;
                 padding-left: 1.8rem;
                 padding-right: 1.8rem;
@@ -276,7 +276,8 @@ def apply_theme_css(theme_mode: str) -> None:
                 border-radius: 16px;
                 padding: 15px 22px;
                 box-shadow: {shadow_css};
-                margin-bottom: 16px;
+                margin-top: 8px;
+                margin-bottom: 18px;
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
@@ -314,14 +315,6 @@ def apply_theme_css(theme_mode: str) -> None:
                 padding: 18px 20px;
                 box-shadow: {shadow_css};
                 margin-bottom: 14px;
-            }}
-            .sn-control-panel {{
-                background-color: {card_bg};
-                border: 1.5px solid {border_purple};
-                border-radius: 16px;
-                padding: 20px 22px;
-                box-shadow: {shadow_css};
-                min-height: 540px;
             }}
             .sn-emotion-card {{
                 background-color: {card_bg};
@@ -872,7 +865,6 @@ if menu_page == "Analiz":
     col_ctrl, col_ecg = st.columns([1.2, 2.3])
 
     with col_ctrl:
-        st.markdown('<div class="sn-control-panel">', unsafe_allow_html=True)
         st.markdown("### Denek Akışı & Grup Bağlantısı")
         st.markdown(
             '<p class="sn-muted">Sıradaki denek için canlı EKG ölçümünü takip edin; <b>Deneği Bitir</b> ile sonucu kaydedip sonraki deneğe geçin.</p>',
@@ -982,7 +974,6 @@ if menu_page == "Analiz":
             """,
             unsafe_allow_html=True,
         )
-        st.markdown("</div>", unsafe_allow_html=True)
 
     with col_ecg:
         st.markdown('<div class="sn-card">', unsafe_allow_html=True)
