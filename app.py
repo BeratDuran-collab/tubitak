@@ -42,7 +42,7 @@ TEAM_CONTRIBUTIONS: List[Dict[str, str]] = [
     },
 ]
 
-ADVISOR_TEACHER_TEXT = "Danışman Öğretmen: "Adem Er"
+ADVISOR_TEACHER_TEXT = 'Danışman Öğretmen: "Adem Er"'
 ATATURK_QUOTE = "Bütün ümidim gençliktedir."
 
 FREQUENCY_PLAYLISTS: Dict[int, Dict[str, str]] = {
