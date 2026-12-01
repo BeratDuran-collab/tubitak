@@ -435,7 +435,6 @@ def ingest_stream_samples(new_samples: np.ndarray, seq_val: Optional[Any], max_l
     if seq_num is not None:
         st.session_state.last_seq_seen = seq_num
 
-    # Yeni gelen paketi mevcut kayan tampona ekleyerek akışı kesintisiz sürdürür
     combined = st.session_state.stream_buffer + new_samples.tolist()
     st.session_state.stream_buffer = combined[-max_len:]
     return np.array(st.session_state.stream_buffer, dtype=float)
@@ -444,7 +443,6 @@ def ingest_stream_samples(new_samples: np.ndarray, seq_val: Optional[Any], max_l
 def smooth_ecg_stream(samples: np.ndarray, sampling_rate_hz: float, enabled: bool = True) -> np.ndarray:
     if samples.size < 5 or not enabled:
         return samples
-    # Kısa pencere hareketli ortalama ile ADC mikro-titremelerini pürüzsüzleştirir
     win = max(2, min(7, int(round(sampling_rate_hz * 0.025))))
     kernel = np.ones(win, dtype=float) / float(win)
     padded = np.pad(samples, (win // 2, win - 1 - win // 2), mode="edge")
@@ -453,7 +451,7 @@ def smooth_ecg_stream(samples: np.ndarray, sampling_rate_hz: float, enabled: boo
 
 def generate_test_ecg_payload(fs: float = 100.0, duration_sec: float = 4.0) -> Dict[str, Any]:
     t = np.arange(0, duration_sec, 1.0 / fs)
-    heart_rate_hz = 1.2  # ~72 BPM
+    heart_rate_hz = 1.2
     phase = (t * heart_rate_hz) % 1.0
     p_wave = 0.15 * np.exp(-((phase - 0.18) / 0.035) ** 2)
     q_wave = -0.22 * np.exp(-((phase - 0.28) / 0.012) ** 2)
@@ -1007,4 +1005,40 @@ elif menu_page == "Donanım & Ön İşleme":
     st.markdown("### ESP32, EKG Sensörü, OLED Hat ve Sinyal Ön İşleme Mimarisi")
     st.markdown(
         """
-        * **Donanım Katmanı ve Bağlantı Düzeni:** Sistemin temelinde Wi-Fi bağlantılı **ESP32** mikrodenetleyici, biyopotansiyel ölçüm sağlayan **EKG sensör modülü** ve yerel durum/bildirim sunan **I2C OLED ekran** bulunur. Kart üzerindeki tüm `GND` pinleri ortak toprak hattına bağlıdır; `VCC` hattı için `3U3` (`3.3V`) beslemesi breadboard üzerinden ortak
+        * **Donanım Katmanı ve Bağlantı Düzeni:** Sistemin temelinde Wi-Fi bağlantılı **ESP32** mikrodenetleyici, biyopotansiyel ölçüm sağlayan **EKG sensör modülü** ve yerel durum/bildirim sunan **I2C OLED ekran** bulunur. Kart üzerindeki tüm `GND` pinleri ortak toprak hattına bağlıdır; `VCC` hattı için `3U3` (`3.3V`) beslemesi breadboard üzerinden ortak hat olarak dağıtılır, I2C hattı için ise `SDA` (`D21`) ve `SCL` (`D22`) pinleri kullanılır. Lehimli ve sabitlenmiş bağlantılar, hareket kaynaklı parazitleri ve temassızlık riskini en aza indirmek üzere düzenlenir.
+        * **Bulut Veri Aktarımı ve Grup İzolasyonu:** ESP32 tarafından toplanan örnek dizisi (`samples`), sıra/zaman etiketi (`seq` / `timestamp`) ve örnekleme frekansı (`fs`), doğrudan `https://spektral-nabiz-default-rtdb.europe-west1.firebasedatabase.app/gruplar/<grup_id>.json` uç noktasına aktarılır. Farklı deney oturumları, katılımcılar veya jüri sunum masaları ayrı `grup_id` düğümleri üzerinden izole edilerek veri karışması önlenir.
+        * **Sinyal Kalitesi Doğrulama, Pürüzsüzleştirme ve Ön İşleme Hattı:** Analiz motoru önce örnek sayısını, sinyal varyansını ve ADC doygunluk sınırlarını (`0`–`4095` aralığındaki takılmaları) denetleyerek elektrot temassızlığı veya hatalı sensör verisini tespit eder. Geçerli sinyallerde kayan tampon ve yumuşatma penceresi uygulanır, ortalama (`DC`) bileşeni çıkarılır, kayan pencere yumuşatma filtresi işletilir, R-tepesi (`R-peak`) adayları belirlenir ve ardışık atım aralıklarından (`RR intervals`) **BPM**, **SDNN (ms)** ve **RMSSD (ms)** parametreleri hesaplanır.
+        """
+    )
+    st.markdown("</div>", unsafe_allow_html=True)
+
+elif menu_page == "Frekans Rehberi":
+    st.markdown('<div class="sn-card">', unsafe_allow_html=True)
+    st.markdown("### Frekans Kataloğu, Uyarlanabilir Eşleştirme ve Dinleme Rehberi")
+    st.markdown(
+        """
+        **Spektral Nabız** frekans öneri modülü, anlık nabız (`BPM`) ve Kalp Atım Hızı Değişkenliği (`SDNN`, `RMSSD`) göstergelerini yorumlayarak kullanıcıya o anki fizyolojik eğilimine karşılık gelen frekans bandını ve ilgili çalma listesini sunar. Bu yapı, görsel uyaranlar veya günlük çalışma/dinlenme süreçleri sırasında kullanıcıya düzenli ve erişilebilir bir işitsel rehber sağlamayı amaçlar.
+        """
+    )
+    for hz, info in FREQUENCY_PLAYLISTS.items():
+        st.markdown(
+            f"- **{info['title']}**: {info['desc']} — [Çalma Listesini Aç]({info['url']})"
+        )
+    st.markdown(
+        """
+        * **Uygulama Notu:** Frekans önerileri klinik müdahale veya tıbbi tedavi yerine geçmez; katılımcının konforunu koruyacak düşük-orta ses seviyesinde ve sakin bir ortamda dinlenmesi önerilir.
+        """
+    )
+    st.markdown("</div>", unsafe_allow_html=True)
+
+elif menu_page == "Proje & Bilimsel Notlar":
+    st.markdown('<div class="sn-card">', unsafe_allow_html=True)
+    st.markdown("### TÜBİTAK 2204-A Metodoloji, Bilimsel Dayanak ve Etik Çerçeve")
+    st.markdown(
+        """
+        * **Araştırma Amacı ve Problem Durumu:** Bu TÜBİTAK 2204-A çalışması, farklı görsel uyaranlar ve zihinsel görevler karşısında otonom sinir sisteminin verdiği tepkileri gerçek zamanlı EKG sinyalleri ve Kalp Atım Hızı Değişkenliği (`KAHD / HRV`) metrikleri üzerinden incelemeyi ve bu duruma uygun ses frekansı önerisini otomatik olarak sunmayı amaçlar.
+        * **Kardiyak Ritim ve KAHD Göstergeleri:** Kalp atım hızı (`BPM`) genel uyarılma düzeyine ilişkin temel bir gösterge sunarken, ardışık atımlar arasındaki zaman farklarının değişkenliğini yansıtan **SDNN** ve **RMSSD** metrikleri otonom düzenleme ve kısa dönemli ritim esnekliği hakkında tamamlayıcı bilgi sağlar.
+        * **Deneysel Protokol ve Etik Sınırlılıklar:** Ölçümler sırasında katılımcının dinlenme (`baseline`) ve uyaran aşamaları arasında tutarlı koşullar sağlanmalı, elektrot yerleşimi ve hareket artefaktları kontrol altında tutulmalıdır. Geliştirilen sistem bir **araştırma ve mühendislik prototipidir**; tıbbi tanı, hastalık tespiti veya klinik tedavi amacıyla kullanılmaz.
+        """
+    )
+    st.markdown("</div>", unsafe_allow_html=True)
