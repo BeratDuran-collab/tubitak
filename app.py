@@ -201,7 +201,7 @@ def apply_theme_css(theme_mode: str) -> None:
         text_muted = "#9ca3af"
         mono_stroke = "#d1d5db"
         border_purple = "#8b5cf6"
-        shadow_css = "0 6px 20px rgba(124, 58, 237, 0.22)"
+        shadow_css = "0 8px 24px rgba(139, 92, 246, 0.28)"
     else:
         bg_main = "#ffffff"
         card_bg = "#ffffff"
@@ -209,7 +209,7 @@ def apply_theme_css(theme_mode: str) -> None:
         text_muted = "#4b5563"
         mono_stroke = "#374151"
         border_purple = "#7c3aed"
-        shadow_css = "0 6px 18px rgba(124, 58, 237, 0.12)"
+        shadow_css = "0 8px 22px rgba(124, 58, 237, 0.16)"
 
     st.markdown(
         f"""
@@ -308,12 +308,15 @@ def apply_theme_css(theme_mode: str) -> None:
                 line-height: 1.15;
                 white-space: nowrap;
             }}
-            [data-testid="stVerticalBlockBorderWrapper"] {{
+            [data-testid="stVerticalBlockBorderWrapper"],
+            div[data-testid="stVerticalBlockBorderWrapper"] > div {{
                 background-color: {card_bg};
+            }}
+            [data-testid="stVerticalBlockBorderWrapper"] {{
                 border: 1.5px solid {border_purple} !important;
                 border-radius: 16px !important;
                 padding: 14px 16px !important;
-                box-shadow: {shadow_css};
+                box-shadow: {shadow_css} !important;
             }}
             .sn-card {{
                 background-color: {card_bg};
@@ -327,13 +330,13 @@ def apply_theme_css(theme_mode: str) -> None:
                 background-color: {card_bg};
                 border: 1.5px solid {border_purple};
                 border-radius: 16px;
-                padding: 18px 22px;
+                padding: 16px 20px;
                 box-shadow: {shadow_css};
-                margin-top: 10px;
-                margin-bottom: 14px;
+                margin-top: 12px;
+                margin-bottom: 12px;
             }}
             .sn-emotion-title {{
-                font-size: 1.18rem;
+                font-size: 1.15rem;
                 font-weight: 800;
                 color: {text_main};
                 margin: 4px 0 6px 0;
@@ -345,7 +348,7 @@ def apply_theme_css(theme_mode: str) -> None:
             }}
             .sn-badge {{
                 display: inline-block;
-                background: rgba(124, 58, 237, 0.12);
+                background: rgba(124, 58, 237, 0.14);
                 border: 1px solid {border_purple};
                 color: {border_purple};
                 font-weight: 700;
@@ -355,8 +358,8 @@ def apply_theme_css(theme_mode: str) -> None:
                 margin-bottom: 8px;
             }}
             .sn-team-item {{
-                background: rgba(124, 58, 237, 0.05);
-                border: 1px solid rgba(124, 58, 237, 0.25);
+                background: rgba(124, 58, 237, 0.06);
+                border: 1px solid rgba(139, 92, 246, 0.35);
                 border-radius: 12px;
                 padding: 10px 14px;
                 margin-bottom: 8px;
@@ -377,7 +380,7 @@ def apply_theme_css(theme_mode: str) -> None:
                 text-align: center;
                 margin-top: 14px;
                 padding-top: 12px;
-                border-top: 1px dashed rgba(124, 58, 237, 0.35);
+                border-top: 1px dashed rgba(139, 92, 246, 0.4);
             }}
             [data-testid="stMetric"], .stPlotlyChart {{
                 border: 1.5px solid {border_purple};
@@ -389,7 +392,7 @@ def apply_theme_css(theme_mode: str) -> None:
             }}
             .stButton > button {{
                 border-radius: 12px;
-                border: 1.5px solid rgba(124, 58, 237, 0.35);
+                border: 1.5px solid rgba(139, 92, 246, 0.45);
                 font-weight: 600;
             }}
             .stButton > button[kind="primary"] {{
@@ -1018,41 +1021,44 @@ if menu_page == "Analiz":
                 st.toast(f"Denek {finished_num} kaydedildi. Şimdi Denek {st.session_state.subject_index} ölçümüne geçildi.")
                 st.rerun()
 
-    if len(signal_to_plot) > 0:
-        st.markdown(
-            f"""
-            <div class="sn-emotion-card">
-                <span class="sn-badge">DENEYİN ANLIK DUYGU DURUMU — DENEK {st.session_state.subject_index}</span>
-                <div class="sn-emotion-title">{metrics['emotion_title']}</div>
-                <p class="sn-muted" style="margin:0;">{metrics['emotion_desc']}</p>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+        # Kırmızı çizili duygu kutusu ve altındaki frekans önerisi, sağ sütundaki EKG kartının altına kaydırıldı
+        if len(signal_to_plot) > 0:
+            rec_hz = int(metrics["recommended_hz"])
+            pl = FREQUENCY_PLAYLISTS[rec_hz]
 
+            st.markdown(
+                f"""
+                <div class="sn-emotion-card">
+                    <span class="sn-badge">DENEYİN ANLIK DUYGU DURUMU — DENEK {st.session_state.subject_index}</span>
+                    <div class="sn-emotion-title">{metrics['emotion_title']}</div>
+                    <p class="sn-muted" style="margin:0;">{metrics['emotion_desc']}</p>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+            st.markdown(
+                f"""
+                <div class="sn-card" style="margin-top:10px; margin-bottom:10px;">
+                    <span class="sn-badge">FREKANS ÖNERİ MOTORU — DENEK {st.session_state.subject_index}</span>
+                    <h3 style="margin:4px 0;">{pl['title']}</h3>
+                    <p class="sn-muted" style="margin-bottom:10px;">
+                        <b>Sinyal Durumu:</b> {metrics['state_label']} (Kalite: {metrics['quality']}) — {pl['desc']}
+                    </p>
+                    <a href="{pl['url']}" target="_blank" style="color:#8b5cf6; font-weight:700; text-decoration:none;">
+                        YouTube {rec_hz} Hz Çalma Listesini Aç
+                    </a>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+    if len(signal_to_plot) > 0:
         m1, m2, m3, m4 = st.columns(4)
         m1.metric("Nabız (BPM)", f"{metrics['bpm']:.1f} BPM")
         m2.metric("KAHD — SDNN", f"{metrics['sdnn_ms']:.1f} ms")
         m3.metric("KAHD — RMSSD", f"{metrics['rmssd_ms']:.1f} ms")
         m4.metric("Önerilen Frekans", f"{metrics['recommended_hz']} Hz")
-
-        rec_hz = int(metrics["recommended_hz"])
-        pl = FREQUENCY_PLAYLISTS[rec_hz]
-        st.markdown(
-            f"""
-            <div class="sn-card" style="margin-top:14px;">
-                <span class="sn-badge">FREKANS ÖNERİ MOTORU — DENEK {st.session_state.subject_index}</span>
-                <h3 style="margin:4px 0;">{pl['title']}</h3>
-                <p class="sn-muted" style="margin-bottom:10px;">
-                    <b>Sinyal Durumu:</b> {metrics['state_label']} (Kalite: {metrics['quality']}) — {pl['desc']}
-                </p>
-                <a href="{pl['url']}" target="_blank" style="color:#8b5cf6; font-weight:700; text-decoration:none;">
-                    YouTube {rec_hz} Hz Çalma Listesini Aç
-                </a>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
 
     team_html = "".join(
         f'<div class="sn-team-item"><b>{member["name"]}:</b> {member["role"]}</div>'
