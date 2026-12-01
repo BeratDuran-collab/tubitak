@@ -9,6 +9,14 @@ import plotly.graph_objects as go
 import requests
 import streamlit as st
 
+try:
+    from PIL import Image
+
+    HAS_PIL = True
+except ImportError:
+    Image = None  # type: ignore[assignment]
+    HAS_PIL = False
+
 # ==============================================================================
 # 1. PROJE SABITLERI VE KONFIGURASYON
 # ==============================================================================
@@ -42,22 +50,16 @@ TEAM_CONTRIBUTIONS: List[Dict[str, str]] = [
     },
 ]
 
-ADVISOR_TEACHER_TEXT = 'Danışman Öğretmen: "Adem Er"'
+ADVISOR_TEACHER_TEXT = "Danışman Öğretmen: Adem Er"
 ATATURK_QUOTE = "Bütün ümidim gençliktedir."
 
-TUBITAK_COLOR_LOGO_SVG = (
-    '<svg width="78" height="78" viewBox="0 0 88 88" fill="none" '
-    'xmlns="http://www.w3.org/2000/svg" aria-label="TÜBİTAK Renkli Logosu">'
-    '<circle cx="44" cy="44" r="41" fill="#ffffff" stroke="#1b365d" stroke-width="3"/>'
-    '<circle cx="44" cy="44" r="36" fill="#f8fafc" stroke="#0ea5e9" stroke-width="1.5" stroke-dasharray="3 2"/>'
-    '<path d="M22 25H66V32H48V64H40V32H22V25Z" fill="#1b365d"/>'
-    '<circle cx="63" cy="22" r="6.5" fill="#e30613"/>'
-    '<circle cx="25" cy="61" r="5" fill="#0284c7"/>'
-    '<circle cx="62" cy="61" r="5" fill="#7c3aed"/>'
-    '<line x1="29" y1="58" x2="41" y2="46" stroke="#0284c7" stroke-width="2.2"/>'
-    '<line x1="58" y1="58" x2="47" y2="46" stroke="#7c3aed" stroke-width="2.2"/>'
-    '<text x="44" y="75" text-anchor="middle" fill="#1b365d" font-size="9.5" '
-    'font-weight="800" font-family="Arial, sans-serif" letter-spacing="0.8">TÜBİTAK</text>'
+TUBITAK_OFFICIAL_SVG = (
+    '<svg width="136" height="44" viewBox="0 0 136 44" fill="none" '
+    'xmlns="http://www.w3.org/2000/svg" aria-label="TÜBİTAK">'
+    '<rect x="1" y="1" width="134" height="42" rx="8" fill="#ffffff" stroke="#1b365d" stroke-width="1.5"/>'
+    '<text x="68" y="28" text-anchor="middle" fill="#1b365d" font-size="18" '
+    'font-weight="900" font-family="Arial, Helvetica, sans-serif" letter-spacing="0.6">TÜBİTAK</text>'
+    '<circle cx="122" cy="12" r="3.5" fill="#e30613"/>'
     "</svg>"
 )
 
@@ -179,6 +181,20 @@ if "subject_index" not in st.session_state:
     st.session_state.subject_index = 1
 if "subject_records" not in st.session_state:
     st.session_state.subject_records = []
+
+
+def load_transparent_logo(path: str, threshold: int = 242) -> Any:
+    if not HAS_PIL or Image is None:
+        return path
+    try:
+        img = Image.open(path).convert("RGBA")
+        arr = np.array(img, dtype=np.uint8)
+        r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
+        white_mask = (r >= threshold) & (g >= threshold) & (b >= threshold)
+        arr[white_mask, 3] = 0
+        return Image.fromarray(arr, mode="RGBA")
+    except Exception:
+        return path
 
 
 # ==============================================================================
@@ -553,7 +569,7 @@ def complete_subject_measurement(subject_num: int, metrics: Dict[str, Any], stim
 # ==============================================================================
 with st.sidebar:
     if os.path.exists("logo.png"):
-        st.image("logo.png", width=68)
+        st.image(load_transparent_logo("logo.png"), width=68)
 
     st.markdown(f'<div class="sn-sidebar-brand">{PROJECT_TITLE}</div>', unsafe_allow_html=True)
     st.markdown(f'<div class="sn-sidebar-sub">{PROJECT_SUBTITLE}</div>', unsafe_allow_html=True)
@@ -592,7 +608,7 @@ apply_theme_css(st.session_state.theme_mode)
 
 
 # ==============================================================================
-# 5. ÜST BAŞLIK VE SAĞ PENCERE RENKLİ TÜBİTAK LOGOSU
+# 5. ÜST BAŞLIK VE SAĞ PENCERE TÜBİTAK 2204-A LOGOSU
 # ==============================================================================
 top_left, top_right = st.columns([3.5, 1.15])
 
@@ -611,10 +627,10 @@ with top_left:
 with top_right:
     if os.path.exists("tubitak_logo.png"):
         st.markdown('<div class="sn-tubitak-box">', unsafe_allow_html=True)
-        st.image("tubitak_logo.png", width=78)
+        st.image(load_transparent_logo("tubitak_logo.png"), width=92)
         st.markdown(
             """
-            <div style="font-weight:800; color:#1b365d; font-size:0.92rem; margin-top:4px;">TÜBİTAK 2204-A</div>
+            <div style="font-weight:800; color:#1b365d; font-size:0.92rem; margin-top:6px;">TÜBİTAK 2204-A</div>
             <div class="sn-muted">Lise Öğrencileri Araştırma Projeleri</div>
             </div>
             """,
@@ -624,8 +640,8 @@ with top_right:
         st.markdown(
             f"""
             <div class="sn-tubitak-box">
-                <div style="display:flex; justify-content:center;">{TUBITAK_COLOR_LOGO_SVG}</div>
-                <div style="font-weight:800; color:#1b365d; font-size:0.92rem; margin-top:4px;">TÜBİTAK 2204-A</div>
+                <div style="display:flex; justify-content:center;">{TUBITAK_OFFICIAL_SVG}</div>
+                <div style="font-weight:800; color:#1b365d; font-size:0.92rem; margin-top:6px;">TÜBİTAK 2204-A</div>
                 <div class="sn-muted">Lise Öğrencileri Araştırma Projeleri</div>
             </div>
             """,
