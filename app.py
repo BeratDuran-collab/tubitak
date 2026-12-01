@@ -17,7 +17,7 @@ import streamlit as st
 PROJECT_TITLE = "Spektral Nabız"
 PROJECT_TAG = "TÜBİTAK 2204-A"
 PROJECT_SUBTITLE = "TÜBİTAK 2204-A EKG Sinyal Analizi ve Frekans Stüdyosu"
-PROJECT_ONE_LINE_DESC = "Görsel uyaranlara verilen EKG tepkilerini analiz edip uygun ses frekansı öneren web platformu."
+PROJECT_ONE_LINE_DESC = "Görsel uyaranlara verilen EKG tepkilerini analiz edip ses frekansı öneren web platformu."
 FIREBASE_DB_URL = "https://spektral-nabiz-default-rtdb.europe-west1.firebasedatabase.app"
 DEFAULT_GROUP_ID = "grup1"
 STALE_DATA_SECONDS = 15
@@ -281,7 +281,7 @@ def apply_theme_css(theme_mode: str) -> None:
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
-                gap: 18px;
+                gap: 16px;
                 flex-wrap: wrap;
             }}
             .sn-banner-title {{
@@ -293,12 +293,12 @@ def apply_theme_css(theme_mode: str) -> None:
                 white-space: nowrap;
             }}
             .sn-banner-desc {{
-                font-size: 0.95rem;
+                font-size: 0.92rem;
                 font-weight: 500;
                 color: {text_muted};
                 margin: 0;
-                line-height: 1.35;
-                flex: 1 1 320px;
+                line-height: 1.3;
+                flex: 1 1 360px;
                 text-align: center;
             }}
             .sn-banner-tag {{
@@ -976,7 +976,6 @@ if menu_page == "Analiz":
         )
 
     with col_ecg:
-        st.markdown('<div class="sn-card">', unsafe_allow_html=True)
         st.markdown(f"### Canlı EKG İzleme Ekranı — Denek {st.session_state.subject_index}")
 
         if len(signal_to_plot) > 0:
@@ -1009,8 +1008,6 @@ if menu_page == "Analiz":
             complete_subject_measurement(finished_num, metrics, stimulus_label)
             st.toast(f"Denek {finished_num} kaydedildi. Şimdi Denek {st.session_state.subject_index} ölçümüne geçildi.")
             st.rerun()
-
-        st.markdown("</div>", unsafe_allow_html=True)
 
     if len(signal_to_plot) > 0:
         st.markdown(
