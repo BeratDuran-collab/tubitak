@@ -308,6 +308,13 @@ def apply_theme_css(theme_mode: str) -> None:
                 line-height: 1.15;
                 white-space: nowrap;
             }}
+            [data-testid="stVerticalBlockBorderWrapper"] {{
+                background-color: {card_bg};
+                border: 1.5px solid {border_purple} !important;
+                border-radius: 16px !important;
+                padding: 14px 16px !important;
+                box-shadow: {shadow_css};
+            }}
             .sn-card {{
                 background-color: {card_bg};
                 border: 1.5px solid {border_purple};
@@ -865,149 +872,151 @@ if menu_page == "Analiz":
     col_ctrl, col_ecg = st.columns([1.2, 2.3])
 
     with col_ctrl:
-        st.markdown("### Denek Akışı & Grup Bağlantısı")
-        st.markdown(
-            '<p class="sn-muted">Sıradaki denek için canlı EKG ölçümünü takip edin; <b>Deneği Bitir</b> ile sonucu kaydedip sonraki deneğe geçin.</p>',
-            unsafe_allow_html=True,
-        )
-
-        new_group = st.text_input(
-            "Grup Kimliği (Grup ID)",
-            value=st.session_state.group_id,
-            help="ESP32 kodundaki GRUP_KODU ile birebir aynı olmalıdır (ör. grup1).",
-        )
-        st.session_state.group_id = sanitize_group_id(new_group)
-
-        stimulus_label = st.selectbox(
-            "Aktif Görsel Uyaran / Deney Aşaması",
-            options=[
-                "Dinlenme (Baseline)",
-                "Görsel Uyaran — Sakin Doğa",
-                "Görsel Uyaran — Odak / Görev",
-                "Görsel Uyaran — Yüksek Tempo",
-            ],
-            key="current_stimulus",
-        )
-
-        manual_pull = st.button("Veriyi Şimdi Çek", type="primary", use_container_width=True)
-
-        st.session_state.poll_interval = st.slider(
-            "Yenileme Sıklığı (saniye)",
-            min_value=1,
-            max_value=10,
-            value=int(st.session_state.poll_interval),
-        )
-
-        st.session_state.auto_sync = st.toggle(
-            "Canlı Akış",
-            value=st.session_state.auto_sync,
-            help="Açıldığında belirlenen aralıkta veritabanından veri çeker.",
-        )
-
-        st.session_state.smooth_stream = st.toggle(
-            "Pürüzsüzleştirme",
-            value=st.session_state.smooth_stream,
-            help="Wi-Fi paket geçişlerindeki mikro titreşimleri yumuşatır.",
-        )
-
-        st.session_state.use_test_signal = st.toggle(
-            "Test Sinyali Modu",
-            value=st.session_state.use_test_signal,
-            help="Açıldığında test sinyali üretir; canlı Firebase verisi gelirse otomatik canlıya döner.",
-        )
-
-        payload, status_msg, live_ok = fetch_group_data(st.session_state.db_url, st.session_state.group_id)
-
-        if live_ok and payload is not None:
-            if st.session_state.use_test_signal:
-                st.session_state.use_test_signal = False
-            st.session_state.connection_status = status_msg
-            st.session_state.last_payload = payload
-            st.session_state.last_fetch_time = datetime.now().strftime("%H:%M:%S")
-            st.session_state.last_fetch_epoch = time.time()
-            inc_samples = parse_samples(payload.get("samples"))
-            ingest_stream_samples(
-                inc_samples,
-                payload.get("seq", payload.get("timestamp")),
-                max_len=st.session_state.stream_window_samples,
+        with st.container(border=True):
+            st.markdown("### Denek Akışı & Grup Bağlantısı")
+            st.markdown(
+                '<p class="sn-muted">Sıradaki denek için canlı EKG ölçümünü takip edin; <b>Deneği Bitir</b> ile sonucu kaydedip sonraki deneğe geçin.</p>',
+                unsafe_allow_html=True,
             )
-        elif st.session_state.use_test_signal:
-            test_payload = generate_test_ecg_payload()
-            st.session_state.connection_status = "Test Sinyali Modu aktif"
-            status_msg = st.session_state.connection_status
-            st.session_state.last_payload = test_payload
-            st.session_state.last_fetch_time = datetime.now().strftime("%H:%M:%S")
-            st.session_state.last_fetch_epoch = time.time()
-            ingest_stream_samples(
-                parse_samples(test_payload.get("samples")),
-                test_payload.get("seq"),
-                max_len=st.session_state.stream_window_samples,
+
+            new_group = st.text_input(
+                "Grup Kimliği (Grup ID)",
+                value=st.session_state.group_id,
+                help="ESP32 kodundaki GRUP_KODU ile birebir aynı olmalıdır (ör. grup1).",
             )
-        else:
-            st.session_state.connection_status = status_msg
+            st.session_state.group_id = sanitize_group_id(new_group)
 
-        raw_stream = np.array(st.session_state.stream_buffer[-st.session_state.stream_window_samples :], dtype=float)
-        samples = smooth_ecg_stream(raw_stream, sampling_rate_hz=fs, enabled=st.session_state.smooth_stream)
-        metrics = analyze_ecg_signal(samples, sampling_rate_hz=fs, stimulus=stimulus_label)
-        signal_to_plot = metrics["filtered"] if len(metrics["filtered"]) > 0 else samples
+            stimulus_label = st.selectbox(
+                "Aktif Görsel Uyaran / Deney Aşaması",
+                options=[
+                    "Dinlenme (Baseline)",
+                    "Görsel Uyaran — Sakin Doğa",
+                    "Görsel Uyaran — Odak / Görev",
+                    "Görsel Uyaran — Yüksek Tempo",
+                ],
+                key="current_stimulus",
+            )
 
-        if manual_pull:
-            st.toast(f"{st.session_state.group_id} grubu kontrol edildi: {status_msg}")
+            manual_pull = st.button("Veriyi Şimdi Çek", type="primary", use_container_width=True)
 
-        stale_warning = ""
-        if st.session_state.last_fetch_epoch is not None and not st.session_state.use_test_signal:
-            age_sec = time.time() - st.session_state.last_fetch_epoch
-            if age_sec > STALE_DATA_SECONDS:
-                stale_warning = f"<br><span style='color:#b45309; font-weight:700;'>Uyarı: Son canlı veri {int(age_sec)} sn önce alındı.</span>"
+            st.session_state.poll_interval = st.slider(
+                "Yenileme Sıklığı (saniye)",
+                min_value=1,
+                max_value=10,
+                value=int(st.session_state.poll_interval),
+            )
 
-        sync_state_text = "Aktif (Otomatik güncelleniyor)" if st.session_state.auto_sync else "Kapalı"
+            st.session_state.auto_sync = st.toggle(
+                "Canlı Akış",
+                value=st.session_state.auto_sync,
+                help="Açıldığında belirlenen aralıkta veritabanından veri çeker.",
+            )
 
-        st.markdown(
-            f"""
-            <div style="margin-top:12px; font-size:0.85rem;">
-                <b>Tampon Örnek Sayısı:</b> {len(st.session_state.stream_buffer)} / {st.session_state.stream_window_samples}<br>
-                <b>Yenileme Durumu:</b> {sync_state_text}<br>
-                <b>Bağlantı Durumu:</b> {st.session_state.connection_status}<br>
-                <b>Son Güncelleme:</b> {st.session_state.last_fetch_time or "Henüz yok"}
-                {stale_warning}
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
+            st.session_state.smooth_stream = st.toggle(
+                "Pürüzsüzleştirme",
+                value=st.session_state.smooth_stream,
+                help="Wi-Fi paket geçişlerindeki mikro titreşimleri yumuşatır.",
+            )
+
+            st.session_state.use_test_signal = st.toggle(
+                "Test Sinyali Modu",
+                value=st.session_state.use_test_signal,
+                help="Açıldığında test sinyali üretir; canlı Firebase verisi gelirse otomatik canlıya döner.",
+            )
+
+            payload, status_msg, live_ok = fetch_group_data(st.session_state.db_url, st.session_state.group_id)
+
+            if live_ok and payload is not None:
+                if st.session_state.use_test_signal:
+                    st.session_state.use_test_signal = False
+                st.session_state.connection_status = status_msg
+                st.session_state.last_payload = payload
+                st.session_state.last_fetch_time = datetime.now().strftime("%H:%M:%S")
+                st.session_state.last_fetch_epoch = time.time()
+                inc_samples = parse_samples(payload.get("samples"))
+                ingest_stream_samples(
+                    inc_samples,
+                    payload.get("seq", payload.get("timestamp")),
+                    max_len=st.session_state.stream_window_samples,
+                )
+            elif st.session_state.use_test_signal:
+                test_payload = generate_test_ecg_payload()
+                st.session_state.connection_status = "Test Sinyali Modu aktif"
+                status_msg = st.session_state.connection_status
+                st.session_state.last_payload = test_payload
+                st.session_state.last_fetch_time = datetime.now().strftime("%H:%M:%S")
+                st.session_state.last_fetch_epoch = time.time()
+                ingest_stream_samples(
+                    parse_samples(test_payload.get("samples")),
+                    test_payload.get("seq"),
+                    max_len=st.session_state.stream_window_samples,
+                )
+            else:
+                st.session_state.connection_status = status_msg
+
+            raw_stream = np.array(st.session_state.stream_buffer[-st.session_state.stream_window_samples :], dtype=float)
+            samples = smooth_ecg_stream(raw_stream, sampling_rate_hz=fs, enabled=st.session_state.smooth_stream)
+            metrics = analyze_ecg_signal(samples, sampling_rate_hz=fs, stimulus=stimulus_label)
+            signal_to_plot = metrics["filtered"] if len(metrics["filtered"]) > 0 else samples
+
+            if manual_pull:
+                st.toast(f"{st.session_state.group_id} grubu kontrol edildi: {status_msg}")
+
+            stale_warning = ""
+            if st.session_state.last_fetch_epoch is not None and not st.session_state.use_test_signal:
+                age_sec = time.time() - st.session_state.last_fetch_epoch
+                if age_sec > STALE_DATA_SECONDS:
+                    stale_warning = f"<br><span style='color:#b45309; font-weight:700;'>Uyarı: Son canlı veri {int(age_sec)} sn önce alındı.</span>"
+
+            sync_state_text = "Aktif (Otomatik güncelleniyor)" if st.session_state.auto_sync else "Kapalı"
+
+            st.markdown(
+                f"""
+                <div style="margin-top:10px; font-size:0.85rem;">
+                    <b>Tampon Örnek Sayısı:</b> {len(st.session_state.stream_buffer)} / {st.session_state.stream_window_samples}<br>
+                    <b>Yenileme Durumu:</b> {sync_state_text}<br>
+                    <b>Bağlantı Durumu:</b> {st.session_state.connection_status}<br>
+                    <b>Son Güncelleme:</b> {st.session_state.last_fetch_time or "Henüz yok"}
+                    {stale_warning}
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
 
     with col_ecg:
-        st.markdown(f"### Canlı EKG İzleme Ekranı — Denek {st.session_state.subject_index}")
+        with st.container(border=True):
+            st.markdown(f"### Canlı EKG İzleme Ekranı — Denek {st.session_state.subject_index}")
 
-        if len(signal_to_plot) > 0:
-            fig = build_ecg_figure(signal_to_plot, fs=fs, height=300)
-            st.plotly_chart(fig, use_container_width=True)
-            if not metrics["is_valid"]:
-                st.warning(f"Sinyal Kalitesi Uyarısı: {metrics['quality']}. Elektrot temasını ve bağlantıyı kontrol edin.")
-        else:
-            st.info(
-                f"`/gruplar/{st.session_state.group_id}` yolunda henüz örneklenmiş (`samples`) EKG verisi görünmüyor. "
-                "ESP32 cihazı Wi-Fi üzerinden veri gönderdiğinde veya Test Sinyali Modu açıldığında yeşil EKG izi burada çizilir."
-            )
+            if len(signal_to_plot) > 0:
+                fig = build_ecg_figure(signal_to_plot, fs=fs, height=300)
+                st.plotly_chart(fig, use_container_width=True)
+                if not metrics["is_valid"]:
+                    st.warning(f"Sinyal Kalitesi Uyarısı: {metrics['quality']}. Elektrot temasını ve bağlantıyı kontrol edin.")
+            else:
+                st.info(
+                    f"`/gruplar/{st.session_state.group_id}` yolunda henüz örneklenmiş (`samples`) EKG verisi görünmüyor. "
+                    "ESP32 cihazı Wi-Fi üzerinden veri gönderdiğinde veya Test Sinyali Modu açıldığında yeşil EKG izi burada çizilir."
+                )
 
-        finish_col, info_col = st.columns([1.45, 2.55])
-        with finish_col:
-            finish_clicked = st.button(
-                f"Denek {st.session_state.subject_index}'i Bitir ve Sonraki Deneğe Geç",
-                type="primary",
-                use_container_width=True,
-                disabled=len(signal_to_plot) == 0,
-            )
-        with info_col:
-            st.caption(
-                "Bu butona bastığınızda canlı EKG izleme ekranındaki son sonuç "
-                f"Denek {st.session_state.subject_index} için kaydedilir ve sistem Denek {st.session_state.subject_index + 1}'e geçer."
-            )
+            finish_col, info_col = st.columns([1.45, 2.55])
+            with finish_col:
+                finish_clicked = st.button(
+                    f"Denek {st.session_state.subject_index}'i Bitir ve Sonraki Deneğe Geç",
+                    type="primary",
+                    use_container_width=True,
+                    disabled=len(signal_to_plot) == 0,
+                )
+            with info_col:
+                st.caption(
+                    "Bu butona bastığınızda canlı EKG izleme ekranındaki son sonuç "
+                    f"Denek {st.session_state.subject_index} için kaydedilir ve sistem Denek {st.session_state.subject_index + 1}'e geçer."
+                )
 
-        if finish_clicked and len(signal_to_plot) > 0:
-            finished_num = st.session_state.subject_index
-            complete_subject_measurement(finished_num, metrics, stimulus_label)
-            st.toast(f"Denek {finished_num} kaydedildi. Şimdi Denek {st.session_state.subject_index} ölçümüne geçildi.")
-            st.rerun()
+            if finish_clicked and len(signal_to_plot) > 0:
+                finished_num = st.session_state.subject_index
+                complete_subject_measurement(finished_num, metrics, stimulus_label)
+                st.toast(f"Denek {finished_num} kaydedildi. Şimdi Denek {st.session_state.subject_index} ölçümüne geçildi.")
+                st.rerun()
 
     if len(signal_to_plot) > 0:
         st.markdown(
