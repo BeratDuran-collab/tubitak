@@ -17,6 +17,7 @@ import streamlit as st
 PROJECT_TITLE = "Spektral Nabız"
 PROJECT_TAG = "TÜBİTAK 2204-A"
 PROJECT_SUBTITLE = "TÜBİTAK 2204-A EKG Sinyal Analizi ve Frekans Stüdyosu"
+PROJECT_ONE_LINE_DESC = "Görsel uyaranlara verilen EKG tepkilerini analiz edip uygun ses frekansı öneren web platformu."
 FIREBASE_DB_URL = "https://spektral-nabiz-default-rtdb.europe-west1.firebasedatabase.app"
 DEFAULT_GROUP_ID = "grup1"
 STALE_DATA_SECONDS = 15
@@ -49,7 +50,6 @@ TEAM_CONTRIBUTIONS: List[Dict[str, str]] = [
 ADVISOR_TEACHER_TEXT = "Danışman Öğretmen: Adem Er"
 ATATURK_QUOTE = "Bütün ümidim gençliktedir."
 
-# logo.png bulunamazsa kullanılacak sade, yapay olmayan yedek işaret
 FALLBACK_MARK_SVG = (
     '<svg width="48" height="48" viewBox="0 0 48 48" fill="none" '
     'xmlns="http://www.w3.org/2000/svg" aria-label="Spektral Nabız">'
@@ -161,7 +161,7 @@ if "theme_mode" not in st.session_state:
 if "active_page" not in st.session_state:
     st.session_state.active_page = "Analiz"
 if "auto_sync" not in st.session_state:
-    st.session_state.auto_sync = True
+    st.session_state.auto_sync = False
 if "poll_interval" not in st.session_state:
     st.session_state.poll_interval = 2
 if "use_test_signal" not in st.session_state:
@@ -280,7 +280,7 @@ def apply_theme_css(theme_mode: str) -> None:
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
-                gap: 16px;
+                gap: 18px;
                 flex-wrap: wrap;
             }}
             .sn-banner-title {{
@@ -289,12 +289,23 @@ def apply_theme_css(theme_mode: str) -> None:
                 color: {text_main};
                 margin: 0;
                 line-height: 1.15;
+                white-space: nowrap;
+            }}
+            .sn-banner-desc {{
+                font-size: 0.95rem;
+                font-weight: 500;
+                color: {text_muted};
+                margin: 0;
+                line-height: 1.35;
+                flex: 1 1 320px;
+                text-align: center;
             }}
             .sn-banner-tag {{
                 font-size: 1.75rem;
                 font-weight: 800;
                 color: {border_purple};
                 line-height: 1.15;
+                white-space: nowrap;
             }}
             .sn-card {{
                 background-color: {card_bg};
@@ -303,6 +314,14 @@ def apply_theme_css(theme_mode: str) -> None:
                 padding: 18px 20px;
                 box-shadow: {shadow_css};
                 margin-bottom: 14px;
+            }}
+            .sn-control-panel {{
+                background-color: {card_bg};
+                border: 1.5px solid {border_purple};
+                border-radius: 16px;
+                padding: 20px 22px;
+                box-shadow: {shadow_css};
+                min-height: 540px;
             }}
             .sn-emotion-card {{
                 background-color: {card_bg};
@@ -815,12 +834,13 @@ apply_theme_css(st.session_state.theme_mode)
 
 
 # ==============================================================================
-# 5. ÜST BANNER — LOGOSUZ, SPEKTRAL NABIZ VE TÜBİTAK 2204-A YAN YANA
+# 5. ÜST BANNER — SPEKTRAL NABIZ, KISA AÇIKLAMA VE TÜBİTAK 2204-A
 # ==============================================================================
 st.markdown(
     f"""
     <div class="sn-banner-card">
         <h1 class="sn-banner-title">{PROJECT_TITLE}</h1>
+        <p class="sn-banner-desc">{PROJECT_ONE_LINE_DESC}</p>
         <strong class="sn-banner-tag">{PROJECT_TAG}</strong>
     </div>
     """,
@@ -849,18 +869,13 @@ signal_to_plot = metrics["filtered"] if len(metrics["filtered"]) > 0 else sample
 # 6. SAYFA İÇERİKLERİ (5 ANA BÖLÜM)
 # ==============================================================================
 if menu_page == "Analiz":
-    col_ctrl, col_ecg = st.columns([1.15, 2.35])
+    col_ctrl, col_ecg = st.columns([1.2, 2.3])
 
     with col_ctrl:
-        st.markdown('<div class="sn-card">', unsafe_allow_html=True)
+        st.markdown('<div class="sn-control-panel">', unsafe_allow_html=True)
         st.markdown("### Denek Akışı & Grup Bağlantısı")
         st.markdown(
             '<p class="sn-muted">Sıradaki denek için canlı EKG ölçümünü takip edin; <b>Deneği Bitir</b> ile sonucu kaydedip sonraki deneğe geçin.</p>',
-            unsafe_allow_html=True,
-        )
-
-        st.markdown(
-            f'<div class="sn-badge">AKTİF DENEK: DENEK {st.session_state.subject_index}</div>',
             unsafe_allow_html=True,
         )
 
@@ -882,15 +897,7 @@ if menu_page == "Analiz":
             key="current_stimulus",
         )
 
-        c_btn1, c_btn2 = st.columns(2)
-        with c_btn1:
-            manual_pull = st.button("Veriyi Şimdi Çek", type="primary", use_container_width=True)
-        with c_btn2:
-            st.session_state.auto_sync = st.toggle(
-                "Otomatik Canlı",
-                value=st.session_state.auto_sync,
-                help="Kapatıldığında mevcut son veri ekranda korunarak otomatik yenileme durur.",
-            )
+        manual_pull = st.button("Veriyi Şimdi Çek", type="primary", use_container_width=True)
 
         st.session_state.poll_interval = st.slider(
             "Yenileme Sıklığı (saniye)",
@@ -899,14 +906,20 @@ if menu_page == "Analiz":
             value=int(st.session_state.poll_interval),
         )
 
+        st.session_state.auto_sync = st.toggle(
+            "Canlı Akış",
+            value=st.session_state.auto_sync,
+            help="Açıldığında belirlenen aralıkta veritabanından veri çeker.",
+        )
+
         st.session_state.smooth_stream = st.toggle(
-            "Canlı Akış Pürüzsüzleştirme (EMA/Pencere)",
+            "Pürüzsüzleştirme",
             value=st.session_state.smooth_stream,
             help="Wi-Fi paket geçişlerindeki mikro titreşimleri yumuşatır.",
         )
 
         st.session_state.use_test_signal = st.toggle(
-            "Test Sinyali Modu (Cihaz Yokken)",
+            "Test Sinyali Modu",
             value=st.session_state.use_test_signal,
             help="Açıldığında test sinyali üretir; canlı Firebase verisi gelirse otomatik canlıya döner.",
         )
@@ -955,13 +968,11 @@ if menu_page == "Analiz":
             if age_sec > STALE_DATA_SECONDS:
                 stale_warning = f"<br><span style='color:#b45309; font-weight:700;'>Uyarı: Son canlı veri {int(age_sec)} sn önce alındı.</span>"
 
-        sync_state_text = "Aktif (Otomatik güncelleniyor)" if st.session_state.auto_sync else "Kapalı (Mevcut veri yerinde duruyor)"
+        sync_state_text = "Aktif (Otomatik güncelleniyor)" if st.session_state.auto_sync else "Kapalı"
 
         st.markdown(
             f"""
-            <div style="margin-top:10px; font-size:0.85rem;">
-                <b>Sıradaki Denek:</b> Denek {st.session_state.subject_index}<br>
-                <b>Hedef Yol:</b> <code>/gruplar/{st.session_state.group_id}</code><br>
+            <div style="margin-top:12px; font-size:0.85rem;">
                 <b>Tampon Örnek Sayısı:</b> {len(st.session_state.stream_buffer)} / {st.session_state.stream_window_samples}<br>
                 <b>Yenileme Durumu:</b> {sync_state_text}<br>
                 <b>Bağlantı Durumu:</b> {st.session_state.connection_status}<br>
@@ -1010,40 +1021,41 @@ if menu_page == "Analiz":
 
         st.markdown("</div>", unsafe_allow_html=True)
 
-    st.markdown(
-        f"""
-        <div class="sn-emotion-card">
-            <span class="sn-badge">DENEYİN ANLIK DUYGU DURUMU — DENEK {st.session_state.subject_index}</span>
-            <div class="sn-emotion-title">{metrics['emotion_title']}</div>
-            <p class="sn-muted" style="margin:0;">{metrics['emotion_desc']}</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    if len(signal_to_plot) > 0:
+        st.markdown(
+            f"""
+            <div class="sn-emotion-card">
+                <span class="sn-badge">DENEYİN ANLIK DUYGU DURUMU — DENEK {st.session_state.subject_index}</span>
+                <div class="sn-emotion-title">{metrics['emotion_title']}</div>
+                <p class="sn-muted" style="margin:0;">{metrics['emotion_desc']}</p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
-    m1, m2, m3, m4 = st.columns(4)
-    m1.metric("Nabız (BPM)", f"{metrics['bpm']:.1f} BPM")
-    m2.metric("KAHD — SDNN", f"{metrics['sdnn_ms']:.1f} ms")
-    m3.metric("KAHD — RMSSD", f"{metrics['rmssd_ms']:.1f} ms")
-    m4.metric("Önerilen Frekans", f"{metrics['recommended_hz']} Hz")
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric("Nabız (BPM)", f"{metrics['bpm']:.1f} BPM")
+        m2.metric("KAHD — SDNN", f"{metrics['sdnn_ms']:.1f} ms")
+        m3.metric("KAHD — RMSSD", f"{metrics['rmssd_ms']:.1f} ms")
+        m4.metric("Önerilen Frekans", f"{metrics['recommended_hz']} Hz")
 
-    rec_hz = int(metrics["recommended_hz"])
-    pl = FREQUENCY_PLAYLISTS[rec_hz]
-    st.markdown(
-        f"""
-        <div class="sn-card" style="margin-top:14px;">
-            <span class="sn-badge">FREKANS ÖNERİ MOTORU — DENEK {st.session_state.subject_index}</span>
-            <h3 style="margin:4px 0;">{pl['title']}</h3>
-            <p class="sn-muted" style="margin-bottom:10px;">
-                <b>Sinyal Durumu:</b> {metrics['state_label']} (Kalite: {metrics['quality']}) — {pl['desc']}
-            </p>
-            <a href="{pl['url']}" target="_blank" style="color:#8b5cf6; font-weight:700; text-decoration:none;">
-                YouTube {rec_hz} Hz Çalma Listesini Aç
-            </a>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+        rec_hz = int(metrics["recommended_hz"])
+        pl = FREQUENCY_PLAYLISTS[rec_hz]
+        st.markdown(
+            f"""
+            <div class="sn-card" style="margin-top:14px;">
+                <span class="sn-badge">FREKANS ÖNERİ MOTORU — DENEK {st.session_state.subject_index}</span>
+                <h3 style="margin:4px 0;">{pl['title']}</h3>
+                <p class="sn-muted" style="margin-bottom:10px;">
+                    <b>Sinyal Durumu:</b> {metrics['state_label']} (Kalite: {metrics['quality']}) — {pl['desc']}
+                </p>
+                <a href="{pl['url']}" target="_blank" style="color:#8b5cf6; font-weight:700; text-decoration:none;">
+                    YouTube {rec_hz} Hz Çalma Listesini Aç
+                </a>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
     team_html = "".join(
         f'<div class="sn-team-item"><b>{member["name"]}:</b> {member["role"]}</div>'
