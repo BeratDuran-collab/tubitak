@@ -18,39 +18,80 @@ FIREBASE_DB_URL = "https://spektral-nabiz-default-rtdb.europe-west1.firebasedata
 DEFAULT_GROUP_ID = "grup1"
 STALE_DATA_SECONDS = 15
 
-TEAM_MEMBERS_TEXT = "Spektral Nabız Proje Ekibi"
-ADVISOR_TEACHER_TEXT = "Danışman Öğretmen: [Danışman Öğretmen Adı Soyadı]"
+TEAM_CONTRIBUTIONS: List[Dict[str, str]] = [
+    {
+        "name": "Berat Duran",
+        "role": (
+            "Web arayüzünün mimarisi, görülen tüm profesyonel iş akışları, "
+            "canlı veri entegrasyonu ve uçtan uca yazılım kodlaması"
+        ),
+    },
+    {
+        "name": "Çağdaş Özkan",
+        "role": (
+            "Donanım bağlantıları, lehimleme işlemleri, devre montajı ve "
+            "fiziksel sensör/ekran hattının sahaya hazırlanması"
+        ),
+    },
+    {
+        "name": "Ecrin Hatice Şahin",
+        "role": (
+            "Veri araştırması, bilimsel literatür taraması, uyaran-frekans "
+            "eşleştirme dayanakları ve ölçüm verilerinin incelenmesi"
+        ),
+    },
+]
+
+ADVISOR_TEACHER_TEXT = "Danışman Öğretmen: "Adem Er"
 ATATURK_QUOTE = "Bütün ümidim gençliktedir."
 
 FREQUENCY_PLAYLISTS: Dict[int, Dict[str, str]] = {
     174: {
         "title": "174 Hz — Temel Gevşeme ve Sakinleşme",
-        "desc": "Yüksek stres ve gerginlik durumlarında sakinleştirici geçiş desteği.",
+        "desc": (
+            "Yüksek nabız, artmış sempatik uyarılma veya gerginlik eğilimi "
+            "gözlemlendiğinde sakinleştirici geçişi desteklemek amacıyla önerilir."
+        ),
         "url": "https://www.youtube.com/results?search_query=174+hz+frequency+relaxation",
     },
     396: {
         "title": "396 Hz — Kaygı ve Gerginlik Azaltma",
-        "desc": "Zihinsel ağırlık ve kaygı eğilimlerinde dengelenme odağı.",
+        "desc": (
+            "Orta düzey uyarılma, zihinsel baskı veya düşen değişkenlik "
+            "durumlarında duygusal denge ve rahatlama odağı sunar."
+        ),
         "url": "https://www.youtube.com/results?search_query=396+hz+frequency+calm",
     },
     432: {
         "title": "432 Hz — Doğal Denge ve Odak",
-        "desc": "Dengeli otonom tonus ve düzenli ritim için temel frekans.",
+        "desc": (
+            "Stabil kardiyak ritim ve dengeli dikkat gerektiren çalışma "
+            "aşamasında referans uyum frekansı olarak konumlandırılır."
+        ),
         "url": "https://www.youtube.com/results?search_query=432+hz+frequency+focus",
     },
     528: {
         "title": "528 Hz — Yenilenme ve Uyum",
-        "desc": "Dengeli toparlanma ve olumlu duygu durum geçişleri için önerilir.",
+        "desc": (
+            "Düzenli nabız aralığı ve sağlıklı toparlanma/değişkenlik "
+            "göstergeleriyle uyumlu denge ve yenilenme frekansıdır."
+        ),
         "url": "https://www.youtube.com/results?search_query=528+hz+frequency+harmony",
     },
     639: {
         "title": "639 Hz — Sosyal Bağ ve Duygusal Uyum",
-        "desc": "İletişim, duygusal denge ve içsel uyum odaklı frekans.",
+        "desc": (
+            "İletişim, duygusal uyum ve içsel dengeyi destekleyen "
+            "tamamlayıcı işitsel frekans seçeneğidir."
+        ),
         "url": "https://www.youtube.com/results?search_query=639+hz+frequency+balance",
     },
     741: {
         "title": "741 Hz — Zihinsel Berraklık ve Canlanma",
-        "desc": "Düşük uyarılma veya zihinsel durağanlıkta tazelenme odağı.",
+        "desc": (
+            "Düşük kalp atım hızı veya durağan zihinsel durumda tazelenme "
+            "ve zihinsel açıklık hedefiyle önerilir."
+        ),
         "url": "https://www.youtube.com/results?search_query=741+hz+frequency+clarity",
     },
 }
@@ -214,6 +255,7 @@ def apply_theme_css(theme_mode: str) -> None:
             .sn-muted {{
                 color: {text_muted};
                 font-size: 0.88rem;
+                line-height: 1.55;
             }}
             .sn-badge {{
                 display: inline-block;
@@ -235,6 +277,14 @@ def apply_theme_css(theme_mode: str) -> None:
                 text-align: center;
                 margin-bottom: 14px;
             }}
+            .sn-team-item {{
+                background: rgba(124, 58, 237, 0.04);
+                border: 1px solid rgba(124, 58, 237, 0.25);
+                border-radius: 12px;
+                padding: 10px 14px;
+                margin-bottom: 8px;
+                font-size: 0.9rem;
+            }}
             .sn-footer-box {{
                 background: {card_bg};
                 border: 1.5px solid {border_purple};
@@ -248,7 +298,7 @@ def apply_theme_css(theme_mode: str) -> None:
                 font-weight: 800;
                 color: {border_purple};
                 text-align: center;
-                margin-top: 12px;
+                margin-top: 14px;
                 padding-top: 12px;
                 border-top: 1px dashed rgba(124, 58, 237, 0.35);
             }}
@@ -319,7 +369,6 @@ def generate_test_ecg_payload(fs: float = 100.0, duration_sec: float = 4.0) -> D
     t = np.arange(0, duration_sec, 1.0 / fs)
     heart_rate_hz = 1.2  # ~72 BPM
     phase = (t * heart_rate_hz) % 1.0
-    # Basit P-QRS-T benzeri sentetik prototip dalgası
     p_wave = 0.15 * np.exp(-((phase - 0.18) / 0.035) ** 2)
     q_wave = -0.22 * np.exp(-((phase - 0.28) / 0.012) ** 2)
     r_wave = 1.35 * np.exp(-((phase - 0.30) / 0.015) ** 2)
@@ -352,7 +401,6 @@ def assess_signal_quality(samples: np.ndarray) -> Tuple[str, bool]:
     std_val = float(np.std(samples))
     if std_val < 1e-4:
         return "Düz Sinyal / Sensör Temassızlığı", False
-    # ADC doygunluk kontrolü (0 veya 4095'te uzun süreli takılma)
     saturated_ratio = float(np.mean((samples <= 2.0) | (samples >= 4093.0)))
     if saturated_ratio > 0.65:
         return "ADC Doygunluk Uyarısı", False
@@ -575,7 +623,11 @@ if menu_page == "Analiz":
         with c_btn1:
             manual_pull = st.button("Veriyi Şimdi Çek", type="primary", use_container_width=True)
         with c_btn2:
-            st.session_state.auto_sync = st.toggle("Otomatik Canlı", value=st.session_state.auto_sync)
+            st.session_state.auto_sync = st.toggle(
+                "Otomatik Canlı",
+                value=st.session_state.auto_sync,
+                help="Kapatıldığında mevcut son veri ekranda korunarak otomatik yenileme durur; açıldığında kaldığı yerden devam eder.",
+            )
 
         st.session_state.poll_interval = st.slider(
             "Yenileme Sıklığı (saniye)",
@@ -613,10 +665,13 @@ if menu_page == "Analiz":
             if age_sec > STALE_DATA_SECONDS:
                 stale_warning = f"<br><span style='color:#b45309; font-weight:700;'>Uyarı: Son canlı veri {int(age_sec)} sn önce alındı.</span>"
 
+        sync_state_text = "Aktif (Otomatik güncelleniyor)" if st.session_state.auto_sync else "Duraklatıldı (Mevcut veri korunuyor)"
+
         st.markdown(
             f"""
             <div style="margin-top:10px; font-size:0.85rem;">
                 <b>Hedef Yol:</b> <code>/gruplar/{st.session_state.group_id}</code><br>
+                <b>Otomatik Akış:</b> {sync_state_text}<br>
                 <b>Bağlantı Durumu:</b> {st.session_state.connection_status}<br>
                 <b>Son Güncelleme:</b> {st.session_state.last_fetch_time or "Henüz yok"}
                 {stale_warning}
@@ -698,18 +753,23 @@ if menu_page == "Analiz":
         unsafe_allow_html=True,
     )
 
+    team_html = "".join(
+        f'<div class="sn-team-item"><b>{member["name"]}:</b> {member["role"]}</div>'
+        for member in TEAM_CONTRIBUTIONS
+    )
+
     st.markdown(
         f"""
         <div class="sn-footer-box">
-            <div style="font-weight:800; color:#7c3aed; font-size:1rem; margin-bottom:6px;">
-                TÜBİTAK 2204-A Bilgilendirme ve Prototip Notu
+            <div style="font-weight:800; color:#7c3aed; font-size:1.02rem; margin-bottom:6px;">
+                TÜBİTAK 2204-A Bilgilendirme, Proje Ekibi ve Prototip Notu
             </div>
-            <p class="sn-muted" style="margin-bottom:8px;">
+            <p class="sn-muted" style="margin-bottom:12px;">
                 Bu sistem <b>tıbbi tanı, teşhis veya tedavi amacı taşımaz</b>; yalnızca TÜBİTAK 2204-A araştırması kapsamında
-                geliştirilmiş bir <b>eğitim ve mühendislik prototipidir</b>.
+                geliştirilmiş bir <b>eğitim, sinyal işleme ve mühendislik prototipidir</b>.
             </p>
-            <div style="font-size:0.92rem; margin-top:8px;">
-                <b>Proje Ekibi:</b> {TEAM_MEMBERS_TEXT}<br>
+            {team_html}
+            <div style="font-size:0.92rem; margin-top:10px;">
                 <b>{ADVISOR_TEACHER_TEXT}</b>
             </div>
             <div class="sn-quote">“{ATATURK_QUOTE}” — Mustafa Kemal Atatürk</div>
@@ -725,6 +785,11 @@ if menu_page == "Analiz":
 elif menu_page == "Geçmiş / Raporlar":
     st.markdown('<div class="sn-card">', unsafe_allow_html=True)
     st.markdown("### Ölçüm Geçmişi ve Oturum Raporu")
+    st.markdown(
+        '<p class="sn-muted">Geçerli sinyal kalitesine sahip canlı ölçümler zaman damgası, grup kimliği, görsel uyaran aşaması '
+        "ve hesaplanan BPM, SDNN, RMSSD ile frekans önerileriyle birlikte oturum boyunca kaydedilir.</p>",
+        unsafe_allow_html=True,
+    )
     if st.session_state.history_records:
         df_hist = pd.DataFrame(st.session_state.history_records)
         st.dataframe(df_hist, use_container_width=True)
@@ -747,32 +812,43 @@ elif menu_page == "Geçmiş / Raporlar":
 
 elif menu_page == "Donanım & Ön İşleme":
     st.markdown('<div class="sn-card">', unsafe_allow_html=True)
-    st.markdown("### ESP32, EKG Sensörü ve Sinyal Ön İşleme Hattı")
+    st.markdown("### ESP32, EKG Sensörü, OLED Hat ve Sinyal Ön İşleme Mimarisi")
     st.markdown(
         """
-        * **Mikrodenetleyici & Bağlantı:** ESP32 (Wi-Fi) üzerinden JSON formatında örnek dizisini doğrudan `https://spektral-nabiz-default-rtdb.europe-west1.firebasedatabase.app/gruplar/<grup_id>.json` adresine aktarır.
-        * **Kalite ve Ön İşleme Adımları:** Sensör temassızlık ve ADC doygunluk kontrolü, ortalama (DC) kayması giderme, yumuşatma filtresi, tepe (R-peak) tespiti, RR aralıklarından **BPM**, **SDNN** ve **RMSSD** hesaplama.
-        * **Grup Yalıtımı:** Her deney veya jüri masası ayrı bir `grup_id` kullanarak veri çakışmasını önler.
+        * **Donanım Katmanı ve Bağlantı Düzeni:** Sistemin temelinde Wi-Fi bağlantılı **ESP32** mikrodenetleyici, biyopotansiyel ölçüm sağlayan **EKG sensör modülü** ve yerel durum/bildirim sunan **I2C OLED ekran** bulunur. Kart üzerindeki tüm `GND` pinleri ortak toprak hattına bağlıdır; `VCC` hattı için `3V3` beslemesi, I2C hattı için ise `SDA` (`GPIO 21`) ve `SCL` (`GPIO 22`) pinleri kullanılır. Lehimli ve sabitlenmiş bağlantılar, hareket kaynaklı parazitleri ve temassızlık riskini en aza indirmek üzere düzenlenir.
+        * **Bulut Veri Aktarımı ve Grup İzolasyonu:** ESP32 tarafından toplanan örnek dizisi (`samples`) ve örnekleme frekansı (`fs`), doğrudan `https://spektral-nabiz-default-rtdb.europe-west1.firebasedatabase.app/gruplar/<grup_id>.json` uç noktasına aktarılır. Farklı deney oturumları, katılımcılar veya jüri sunum masaları ayrı `grup_id` düğümleri üzerinden izole edilerek veri karışması önlenir.
+        * **Sinyal Kalitesi Doğrulama ve Ön İşleme Hattı:** Analiz motoru önce örnek sayısını, sinyal varyansını ve ADC doygunluk sınırlarını (`0`–`4095` aralığındaki takılmaları) denetleyerek elektrot temassızlığı veya hatalı sensör verisini tespit eder. Geçerli sinyallerde ortalama (`DC`) bileşeni çıkarılır, kayan pencere yumuşatma filtresi uygulanır, R-tepesi (`R-peak`) adayları belirlenir ve ardışık atım aralıklarından (`RR intervals`) **BPM**, **SDNN (ms)** ve **RMSSD (ms)** parametreleri hesaplanır.
         """
     )
     st.markdown("</div>", unsafe_allow_html=True)
 
 elif menu_page == "Frekans Rehberi":
     st.markdown('<div class="sn-card">', unsafe_allow_html=True)
-    st.markdown("### Frekans Kataloğu ve Çalma Listeleri")
+    st.markdown("### Frekans Kataloğu, Uyarlanabilir Eşleştirme ve Dinleme Rehberi")
+    st.markdown(
+        """
+        **Spektral Nabız** frekans öneri modülü, anlık nabız (`BPM`) ve Kalp Atım Hızı Değişkenliği (`SDNN`, `RMSSD`) göstergelerini yorumlayarak kullanıcıya o anki fizyolojik eğilimine karşılık gelen frekans bandını ve ilgili çalma listesini sunar. Bu yapı, görsel uyaranlar veya günlük çalışma/dinlenme süreçleri sırasında kullanıcıya düzenli ve erişilebilir bir işitsel rehber sağlamayı amaçlar.
+        """
+    )
     for hz, info in FREQUENCY_PLAYLISTS.items():
         st.markdown(
-            f"- **{info['title']}**: {info['desc']} — [YouTube Bağlantısı]({info['url']})"
+            f"- **{info['title']}**: {info['desc']} — [Çalma Listesini Aç]({info['url']})"
         )
+    st.markdown(
+        """
+        * **Uygulama Notu:** Frekans önerileri klinik müdahale veya tıbbi tedavi yerine geçmez; katılımcının konforunu koruyacak düşük-orta ses seviyesinde ve sakin bir ortamda dinlenmesi önerilir.
+        """
+    )
     st.markdown("</div>", unsafe_allow_html=True)
 
 elif menu_page == "Proje & Bilimsel Notlar":
     st.markdown('<div class="sn-card">', unsafe_allow_html=True)
-    st.markdown("### TÜBİTAK 2204-A Metodoloji ve Bilimsel Notlar")
+    st.markdown("### TÜBİTAK 2204-A Metodoloji, Bilimsel Dayanak ve Etik Çerçeve")
     st.markdown(
         """
-        * **Amaç:** Görsel uyaranlara karşı otonom sinir sistemi tepkilerini EKG ve Kalp Atım Hızı Değişkenliği (KAHD / HRV) metrikleriyle incelemek ve uygun ses frekansı önerisini sunmak.
-        * **Sınırlılık ve Etik:** Prototip aşamasındaki sistem klinik değerlendirme yerine geçmez; ölçüm öncesi katılımcı bilgilendirmesi ve sabit ortam koşulları önerilir.
+        * **Araştırma Amacı ve Problem Durumu:** Bu TÜBİTAK 2204-A çalışması, farklı görsel uyaranlar ve zihinsel görevler karşısında otonom sinir sisteminin verdiği tepkileri gerçek zamanlı EKG sinyalleri ve Kalp Atım Hızı Değişkenliği (`KAHD / HRV`) metrikleri üzerinden incelemeyi ve bu duruma uygun ses frekansı önerisini otomatik olarak sunmayı amaçlar.
+        * **Kardiyak Ritim ve KAHD Göstergeleri:** Kalp atım hızı (`BPM`) genel uyarılma düzeyine ilişkin temel bir gösterge sunarken, ardışık atımlar arasındaki zaman farklarının değişkenliğini yansıtan **SDNN** ve **RMSSD** metrikleri otonom düzenleme ve kısa dönemli ritim esnekliği hakkında tamamlayıcı bilgi sağlar.
+        * **Deneysel Protokol ve Etik Sınırlılıklar:** Ölçümler sırasında katılımcının dinlenme (`baseline`) ve uyaran aşamaları arasında tutarlı koşullar sağlanmalı, elektrot yerleşimi ve hareket artefaktları kontrol altında tutulmalıdır. Geliştirilen sistem bir **araştırma ve mühendislik prototipidir**; tıbbi tanı, hastalık tespiti veya klinik tedavi amacıyla kullanılmaz.
         """
     )
     st.markdown("</div>", unsafe_allow_html=True)
