@@ -1,3 +1,5 @@
+import base64
+import hashlib
 import os
 import time
 from datetime import datetime
@@ -18,6 +20,7 @@ PROJECT_SUBTITLE = "TÜBİTAK 2204-A EKG Sinyal Analizi ve Frekans Stüdyosu"
 FIREBASE_DB_URL = "https://spektral-nabiz-default-rtdb.europe-west1.firebasedatabase.app"
 DEFAULT_GROUP_ID = "grup1"
 STALE_DATA_SECONDS = 15
+LOGO_FILE_PATH = "logo.png"
 
 TEAM_CONTRIBUTIONS: List[Dict[str, str]] = [
     {
@@ -46,20 +49,13 @@ TEAM_CONTRIBUTIONS: List[Dict[str, str]] = [
 ADVISOR_TEACHER_TEXT = "Danışman Öğretmen: Adem Er"
 ATATURK_QUOTE = "Bütün ümidim gençliktedir."
 
-ROUND_BRAND_SVG = (
-    '<svg width="56" height="56" viewBox="0 0 64 64" fill="none" '
-    'xmlns="http://www.w3.org/2000/svg" aria-label="Spektral Nabız Yuvarlak İkon">'
-    "<defs>"
-    '<linearGradient id="snRoundGrad" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">'
-    '<stop offset="0%" stop-color="#8b5cf6"/>'
-    '<stop offset="55%" stop-color="#7c3aed"/>'
-    '<stop offset="100%" stop-color="#4c1d95"/>'
-    "</linearGradient>"
-    "</defs>"
-    '<circle cx="32" cy="32" r="30" fill="url(#snRoundGrad)" stroke="#c4b5fd" stroke-width="2.2"/>'
-    '<circle cx="32" cy="32" r="23" stroke="rgba(255,255,255,0.22)" stroke-width="1.2"/>'
-    '<polyline points="11,33 19,33 23,22 28,44 33,18 38,40 42,33 53,33" '
-    'stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>'
+# logo.png bulunamazsa kullanılacak sade, yapay olmayan yedek işaret
+FALLBACK_MARK_SVG = (
+    '<svg width="48" height="48" viewBox="0 0 48 48" fill="none" '
+    'xmlns="http://www.w3.org/2000/svg" aria-label="Spektral Nabız">'
+    '<circle cx="24" cy="24" r="22" stroke="currentColor" stroke-width="2"/>'
+    '<polyline points="8,25 15,25 19,15 24,33 29,14 33,29 37,25 40,25" '
+    'stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'
     "</svg>"
 )
 
@@ -151,7 +147,7 @@ LINE_ICONS_SVG: Dict[str, str] = {
 
 st.set_page_config(
     page_title=f"{PROJECT_TITLE} | {PROJECT_TAG}",
-    page_icon="🟣",
+    page_icon=LOGO_FILE_PATH if os.path.exists(LOGO_FILE_PATH) else "💓",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -178,6 +174,8 @@ if "stream_buffer" not in st.session_state:
     st.session_state.stream_buffer = []
 if "last_seq_seen" not in st.session_state:
     st.session_state.last_seq_seen = None
+if "last_packet_hash" not in st.session_state:
+    st.session_state.last_packet_hash = None
 if "last_payload" not in st.session_state:
     st.session_state.last_payload = None
 if "last_fetch_time" not in st.session_state:
@@ -193,7 +191,7 @@ if "subject_records" not in st.session_state:
 
 
 # ==============================================================================
-# 2. TASARIM (%75 GÖRÜNÜM UYUMLU, YUVARLATILMIŞ KARTLAR, YUVARLAK İKON)
+# 2. TASARIM (%75 GÖRÜNÜM UYUMLU, YUVARLATILMIŞ KARTLAR, YUVARLAK LOGO.PNG)
 # ==============================================================================
 def apply_theme_css(theme_mode: str) -> None:
     if theme_mode == "Koyu":
@@ -231,28 +229,24 @@ def apply_theme_css(theme_mode: str) -> None:
                 background-color: {card_bg};
                 border-right: 1.5px solid rgba(124, 58, 237, 0.25);
             }}
-            [data-testid="stSidebar"] img {{
-                border-radius: 50% !important;
-                width: 56px !important;
-                height: 56px !important;
-                object-fit: cover !important;
-            }}
-            .sn-round-icon {{
-                width: 56px;
-                height: 56px;
+            .sn-round-logo {{
+                width: 60px;
+                height: 60px;
                 border-radius: 50%;
                 overflow: hidden;
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
-                margin-bottom: 6px;
-                box-shadow: {shadow_css};
+                border: 2px solid {border_purple};
+                color: {text_main};
+                background-color: {card_bg};
+                flex-shrink: 0;
             }}
             .sn-sidebar-brand {{
                 font-size: 1.3rem;
                 font-weight: 800;
                 color: {text_main};
-                margin: 4px 0 6px 0;
+                margin: 6px 0 6px 0;
                 letter-spacing: -0.01em;
             }}
             .sn-nav-label {{
@@ -288,11 +282,6 @@ def apply_theme_css(theme_mode: str) -> None:
                 justify-content: space-between;
                 gap: 16px;
                 flex-wrap: wrap;
-            }}
-            .sn-banner-left {{
-                display: flex;
-                align-items: center;
-                gap: 14px;
             }}
             .sn-banner-title {{
                 font-size: 1.75rem;
@@ -395,8 +384,24 @@ def apply_theme_css(theme_mode: str) -> None:
     )
 
 
+def render_sidebar_round_logo_html(size_px: int = 60) -> str:
+    if os.path.exists(LOGO_FILE_PATH):
+        with open(LOGO_FILE_PATH, "rb") as f:
+            b64 = base64.b64encode(f.read()).decode("utf-8")
+        return (
+            f'<div class="sn-round-logo" style="width:{size_px}px; height:{size_px}px;">'
+            f'<img src="data:image/png;base64,{b64}" alt="{PROJECT_TITLE} Logo" '
+            f'style="width:100%; height:100%; object-fit:cover; border-radius:50%; display:block;"/>'
+            f"</div>"
+        )
+    return (
+        f'<div class="sn-round-logo" style="width:{size_px}px; height:{size_px}px;">'
+        f"{FALLBACK_MARK_SVG}</div>"
+    )
+
+
 # ==============================================================================
-# 3. FİREBASE VERİ ÇEKME, PÜRÜZSÜZLEŞTİRME, DUYGU & SİNYAL ANALİZİ
+# 3. FİREBASE VERİ ÇEKME, PAKET AYRIŞTIRMA, PÜRÜZSÜZLEŞTİRME & ANALİZ
 # ==============================================================================
 def sanitize_group_id(raw_id: str) -> str:
     cleaned = "".join(ch for ch in raw_id.strip().lower() if ch.isalnum() or ch in ("_", "-"))
@@ -420,6 +425,15 @@ def parse_samples(samples_raw: Any) -> np.ndarray:
                 except ValueError:
                     continue
         return np.array(vals, dtype=float)
+    if isinstance(samples_raw, dict):
+        try:
+            sorted_items = sorted(
+                samples_raw.items(),
+                key=lambda kv: int(kv[0]) if str(kv[0]).isdigit() else str(kv[0]),
+            )
+        except Exception:
+            sorted_items = list(samples_raw.items())
+        return parse_samples([v for _, v in sorted_items])
     if isinstance(samples_raw, str):
         parts = [p.strip() for p in samples_raw.replace(";", ",").split(",") if p.strip()]
         vals = []
@@ -434,9 +448,50 @@ def parse_samples(samples_raw: Any) -> np.ndarray:
     return np.array([], dtype=float)
 
 
-def ingest_stream_samples(new_samples: np.ndarray, seq_val: Optional[Any], max_len: int = 400) -> np.ndarray:
+def extract_latest_packet(data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    if "samples" in data:
+        return data
+
+    for key in ("son_veri", "live", "paket", "current"):
+        sub = data.get(key)
+        if isinstance(sub, dict) and "samples" in sub:
+            return sub
+
+    candidate_dicts: List[Tuple[str, Dict[str, Any]]] = []
+    for k, v in data.items():
+        if isinstance(v, dict) and "samples" in v:
+            candidate_dicts.append((str(k), v))
+
+    if candidate_dicts:
+        def sort_key(item: Tuple[str, Dict[str, Any]]) -> Tuple[float, str]:
+            _, pkt = item
+            ts = pkt.get("timestamp", pkt.get("seq", 0))
+            try:
+                num_ts = float(ts)
+            except (ValueError, TypeError):
+                num_ts = 0.0
+            return (num_ts, item[0])
+
+        candidate_dicts.sort(key=sort_key)
+        return candidate_dicts[-1][1]
+
+    return None
+
+
+def compute_samples_hash(samples: np.ndarray) -> str:
+    if samples.size == 0:
+        return ""
+    rounded = np.round(samples[-50:], 3).tobytes()
+    return hashlib.md5(rounded).hexdigest()
+
+
+def ingest_stream_samples(
+    new_samples: np.ndarray,
+    seq_val: Optional[Any],
+    max_len: int = 400,
+) -> Tuple[np.ndarray, bool]:
     if new_samples.size == 0:
-        return np.array(st.session_state.stream_buffer[-max_len:], dtype=float)
+        return np.array(st.session_state.stream_buffer[-max_len:], dtype=float), False
 
     seq_num: Optional[float] = None
     if seq_val is not None:
@@ -445,16 +500,25 @@ def ingest_stream_samples(new_samples: np.ndarray, seq_val: Optional[Any], max_l
         except (ValueError, TypeError):
             seq_num = None
 
+    pkt_hash = compute_samples_hash(new_samples)
+
     if seq_num is not None and st.session_state.last_seq_seen is not None:
-        if seq_num <= st.session_state.last_seq_seen:
-            return np.array(st.session_state.stream_buffer[-max_len:], dtype=float)
+        if seq_num + 50.0 < st.session_state.last_seq_seen:
+            st.session_state.last_seq_seen = None
 
     if seq_num is not None:
+        if st.session_state.last_seq_seen is not None and seq_num <= st.session_state.last_seq_seen:
+            return np.array(st.session_state.stream_buffer[-max_len:], dtype=float), False
         st.session_state.last_seq_seen = seq_num
+        st.session_state.last_packet_hash = pkt_hash
+    else:
+        if st.session_state.last_packet_hash == pkt_hash:
+            return np.array(st.session_state.stream_buffer[-max_len:], dtype=float), False
+        st.session_state.last_packet_hash = pkt_hash
 
     combined = st.session_state.stream_buffer + new_samples.tolist()
     st.session_state.stream_buffer = combined[-max_len:]
-    return np.array(st.session_state.stream_buffer, dtype=float)
+    return np.array(st.session_state.stream_buffer, dtype=float), True
 
 
 def smooth_ecg_stream(samples: np.ndarray, sampling_rate_hz: float, enabled: bool = True) -> np.ndarray:
@@ -492,13 +556,16 @@ def fetch_group_data(db_url: str, group_id: str) -> Tuple[Optional[Dict[str, Any
     clean_group = sanitize_group_id(group_id)
     endpoint = f"{clean_url}/gruplar/{clean_group}.json"
     try:
-        resp = requests.get(endpoint, timeout=4)
+        resp = requests.get(endpoint, timeout=2.5)
         if resp.status_code != 200:
             return None, f"HTTP {resp.status_code} yanıtı", False
         data = resp.json()
         if not isinstance(data, dict) or len(data) == 0:
             return None, f"'{clean_group}' grubunda veri bekleniyor", False
-        return data, "Canlı Firebase bağlantısı aktif", True
+        pkt = extract_latest_packet(data)
+        if pkt is None:
+            return None, f"'{clean_group}' grubunda 'samples' alanı bulunamadı", False
+        return pkt, "Canlı Firebase bağlantısı aktif", True
     except requests.RequestException as exc:
         return None, f"Bağlantı hatası ({exc.__class__.__name__})", False
 
@@ -700,6 +767,7 @@ def reset_subjects_and_ecg_trace() -> None:
     st.session_state.subject_index = 1
     st.session_state.stream_buffer = []
     st.session_state.last_seq_seen = None
+    st.session_state.last_packet_hash = None
     st.session_state.last_payload = None
     st.session_state.last_fetch_time = None
     st.session_state.last_fetch_epoch = None
@@ -707,14 +775,10 @@ def reset_subjects_and_ecg_trace() -> None:
 
 
 # ==============================================================================
-# 4. SOL PENCERE (SIDEBAR) — YUVARLAK İKON & MONOKROM ÇİZGİ SVG MENÜ
+# 4. SOL PENCERE (SIDEBAR) — YUVARLAK LOGO.PNG & MONOKROM ÇİZGİ SVG MENÜ
 # ==============================================================================
 with st.sidebar:
-    if os.path.exists("logo.png"):
-        st.image("logo.png", width=56)
-    else:
-        st.markdown(f'<div class="sn-round-icon">{ROUND_BRAND_SVG}</div>', unsafe_allow_html=True)
-
+    st.markdown(render_sidebar_round_logo_html(60), unsafe_allow_html=True)
     st.markdown(f'<div class="sn-sidebar-brand">{PROJECT_TITLE}</div>', unsafe_allow_html=True)
     st.divider()
 
@@ -751,15 +815,12 @@ apply_theme_css(st.session_state.theme_mode)
 
 
 # ==============================================================================
-# 5. ÜST BANNER — SPEKTRAL NABIZ VE TÜBİTAK 2204-A YAN YANA
+# 5. ÜST BANNER — LOGOSUZ, SPEKTRAL NABIZ VE TÜBİTAK 2204-A YAN YANA
 # ==============================================================================
 st.markdown(
     f"""
     <div class="sn-banner-card">
-        <div class="sn-banner-left">
-            <div class="sn-round-icon" style="margin-bottom:0; width:44px; height:44px;">{ROUND_BRAND_SVG}</div>
-            <h1 class="sn-banner-title">{PROJECT_TITLE}</h1>
-        </div>
+        <h1 class="sn-banner-title">{PROJECT_TITLE}</h1>
         <strong class="sn-banner-tag">{PROJECT_TAG}</strong>
     </div>
     """,
@@ -847,18 +908,18 @@ if menu_page == "Analiz":
         st.session_state.use_test_signal = st.toggle(
             "Test Sinyali Modu (Cihaz Yokken)",
             value=st.session_state.use_test_signal,
-            help="Canlı Firebase verisi geldiğinde otomatik devre dışı kalır.",
+            help="Açıldığında test sinyali üretir; canlı Firebase verisi gelirse otomatik canlıya döner.",
         )
 
         payload, status_msg, live_ok = fetch_group_data(st.session_state.db_url, st.session_state.group_id)
-        st.session_state.connection_status = status_msg
 
         if live_ok and payload is not None:
+            if st.session_state.use_test_signal:
+                st.session_state.use_test_signal = False
+            st.session_state.connection_status = status_msg
             st.session_state.last_payload = payload
             st.session_state.last_fetch_time = datetime.now().strftime("%H:%M:%S")
             st.session_state.last_fetch_epoch = time.time()
-            if st.session_state.use_test_signal:
-                st.session_state.use_test_signal = False
             inc_samples = parse_samples(payload.get("samples"))
             ingest_stream_samples(
                 inc_samples,
@@ -867,6 +928,8 @@ if menu_page == "Analiz":
             )
         elif st.session_state.use_test_signal:
             test_payload = generate_test_ecg_payload()
+            st.session_state.connection_status = "Test Sinyali Modu aktif"
+            status_msg = st.session_state.connection_status
             st.session_state.last_payload = test_payload
             st.session_state.last_fetch_time = datetime.now().strftime("%H:%M:%S")
             st.session_state.last_fetch_epoch = time.time()
@@ -875,6 +938,8 @@ if menu_page == "Analiz":
                 test_payload.get("seq"),
                 max_len=st.session_state.stream_window_samples,
             )
+        else:
+            st.session_state.connection_status = status_msg
 
         raw_stream = np.array(st.session_state.stream_buffer[-st.session_state.stream_window_samples :], dtype=float)
         samples = smooth_ecg_stream(raw_stream, sampling_rate_hz=fs, enabled=st.session_state.smooth_stream)
@@ -920,7 +985,7 @@ if menu_page == "Analiz":
         else:
             st.info(
                 f"`/gruplar/{st.session_state.group_id}` yolunda henüz örneklenmiş (`samples`) EKG verisi görünmüyor. "
-                "ESP32 cihazı Wi-Fi üzerinden veri gönderdiğinde yeşil EKG izi burada otomatik olarak çizilecektir."
+                "ESP32 cihazı Wi-Fi üzerinden veri gönderdiğinde veya Test Sinyali Modu açıldığında yeşil EKG izi burada çizilir."
             )
 
         finish_col, info_col = st.columns([1.45, 2.55])
@@ -945,7 +1010,6 @@ if menu_page == "Analiz":
 
         st.markdown("</div>", unsafe_allow_html=True)
 
-    # 1) Canlı EKG izleme ekranından sonra deneyin duygusu
     st.markdown(
         f"""
         <div class="sn-emotion-card">
@@ -957,14 +1021,12 @@ if menu_page == "Analiz":
         unsafe_allow_html=True,
     )
 
-    # 2) Duygudan sonra Nabız (BPM), KAHD SDNN, KAHD RMSSD, Önerilen Frekans
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("Nabız (BPM)", f"{metrics['bpm']:.1f} BPM")
     m2.metric("KAHD — SDNN", f"{metrics['sdnn_ms']:.1f} ms")
     m3.metric("KAHD — RMSSD", f"{metrics['rmssd_ms']:.1f} ms")
     m4.metric("Önerilen Frekans", f"{metrics['recommended_hz']} Hz")
 
-    # 3) Metriklerden sonra Frekans Öneri Motoru
     rec_hz = int(metrics["recommended_hz"])
     pl = FREQUENCY_PLAYLISTS[rec_hz]
     st.markdown(
@@ -983,7 +1045,6 @@ if menu_page == "Analiz":
         unsafe_allow_html=True,
     )
 
-    # 4) En altta TÜBİTAK 2204-A Bilgilendirme, Proje Ekibi ve Prototip Notu
     team_html = "".join(
         f'<div class="sn-team-item"><b>{member["name"]}:</b> {member["role"]}</div>'
         for member in TEAM_CONTRIBUTIONS
