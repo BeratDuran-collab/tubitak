@@ -45,6 +45,22 @@ TEAM_CONTRIBUTIONS: List[Dict[str, str]] = [
 ADVISOR_TEACHER_TEXT = 'Danışman Öğretmen: "Adem Er"'
 ATATURK_QUOTE = "Bütün ümidim gençliktedir."
 
+TUBITAK_COLOR_LOGO_SVG = (
+    '<svg width="78" height="78" viewBox="0 0 88 88" fill="none" '
+    'xmlns="http://www.w3.org/2000/svg" aria-label="TÜBİTAK Renkli Logosu">'
+    '<circle cx="44" cy="44" r="41" fill="#ffffff" stroke="#1b365d" stroke-width="3"/>'
+    '<circle cx="44" cy="44" r="36" fill="#f8fafc" stroke="#0ea5e9" stroke-width="1.5" stroke-dasharray="3 2"/>'
+    '<path d="M22 25H66V32H48V64H40V32H22V25Z" fill="#1b365d"/>'
+    '<circle cx="63" cy="22" r="6.5" fill="#e30613"/>'
+    '<circle cx="25" cy="61" r="5" fill="#0284c7"/>'
+    '<circle cx="62" cy="61" r="5" fill="#7c3aed"/>'
+    '<line x1="29" y1="58" x2="41" y2="46" stroke="#0284c7" stroke-width="2.2"/>'
+    '<line x1="58" y1="58" x2="47" y2="46" stroke="#7c3aed" stroke-width="2.2"/>'
+    '<text x="44" y="75" text-anchor="middle" fill="#1b365d" font-size="9.5" '
+    'font-weight="800" font-family="Arial, sans-serif" letter-spacing="0.8">TÜBİTAK</text>'
+    "</svg>"
+)
+
 FREQUENCY_PLAYLISTS: Dict[int, Dict[str, str]] = {
     174: {
         "title": "174 Hz — Temel Gevşeme ve Sakinleşme",
@@ -159,8 +175,10 @@ if "last_fetch_epoch" not in st.session_state:
     st.session_state.last_fetch_epoch = None
 if "connection_status" not in st.session_state:
     st.session_state.connection_status = "Bağlantı bekleniyor"
-if "history_records" not in st.session_state:
-    st.session_state.history_records = []
+if "subject_index" not in st.session_state:
+    st.session_state.subject_index = 1
+if "subject_records" not in st.session_state:
+    st.session_state.subject_records = []
 
 
 # ==============================================================================
@@ -275,7 +293,6 @@ def apply_theme_css(theme_mode: str) -> None:
                 padding: 14px;
                 box-shadow: {shadow_css};
                 text-align: center;
-                margin-bottom: 14px;
             }}
             .sn-team-item {{
                 background: rgba(124, 58, 237, 0.04);
@@ -483,28 +500,52 @@ def analyze_ecg_signal(samples: np.ndarray, sampling_rate_hz: float = 100.0) -> 
     }
 
 
-def record_history_snapshot(group_id: str, metrics: Dict[str, Any], stimulus: str) -> None:
-    if not metrics.get("is_valid", False):
-        return
-    now_str = datetime.now().strftime("%H:%M:%S")
-    history = st.session_state.history_records
-    if history and history[-1]["Saat"] == now_str and history[-1]["Grup"] == group_id:
-        return
-    history.append(
-        {
-            "Saat": now_str,
-            "Grup": group_id,
-            "Uyaran": stimulus,
-            "BPM": metrics["bpm"],
-            "SDNN (ms)": metrics["sdnn_ms"],
-            "RMSSD (ms)": metrics["rmssd_ms"],
-            "Sinyal Kalitesi": metrics["quality"],
-            "Önerilen Frekans": f"{metrics['recommended_hz']} Hz",
-            "Durum": metrics["state_label"],
-        }
+def build_ecg_figure(signal_to_plot: np.ndarray, fs: float, height: int = 310) -> go.Figure:
+    t_axis = np.arange(len(signal_to_plot)) / fs
+    fig = go.Figure()
+    fig.add_trace(
+        go.Scatter(
+            x=t_axis,
+            y=signal_to_plot,
+            mode="lines",
+            name="EKG Sinyali",
+            line=dict(color="#00e640", width=2.4),
+        )
     )
-    if len(history) > 150:
-        st.session_state.history_records = history[-150:]
+    fig.update_layout(
+        height=height,
+        margin=dict(l=12, r=12, t=24, b=12),
+        paper_bgcolor="#07150a",
+        plot_bgcolor="#07150a",
+        font=dict(color="#b9f6ca"),
+        xaxis=dict(title="Zaman (s)", gridcolor="rgba(0, 230, 64, 0.14)"),
+        yaxis=dict(title="Genlik (ADC / mV)", gridcolor="rgba(0, 230, 64, 0.14)"),
+        showlegend=False,
+    )
+    return fig
+
+
+def complete_subject_measurement(subject_num: int, metrics: Dict[str, Any], stimulus: str) -> None:
+    record = {
+        "Denek": f"Denek {subject_num}",
+        "Uyaran": stimulus,
+        "BPM": metrics["bpm"],
+        "SDNN (ms)": metrics["sdnn_ms"],
+        "RMSSD (ms)": metrics["rmssd_ms"],
+        "Sinyal Kalitesi": metrics["quality"],
+        "Önerilen Frekans": f"{metrics['recommended_hz']} Hz",
+        "Durum": metrics["state_label"],
+    }
+    records = st.session_state.subject_records
+    replaced = False
+    for idx, item in enumerate(records):
+        if item["Denek"] == f"Denek {subject_num}":
+            records[idx] = record
+            replaced = True
+            break
+    if not replaced:
+        records.append(record)
+    st.session_state.subject_index = subject_num + 1
 
 
 # ==============================================================================
@@ -536,6 +577,13 @@ with st.sidebar:
             st.rerun()
 
     st.divider()
+    disable_refresh = st.checkbox(
+        "Otomatik Yenilemeyi Kapat",
+        value=not st.session_state.auto_sync,
+        help="İşaretlendiğinde sayfa otomatik yenilenmez ve veriler mevcut durumunda kalır.",
+    )
+    st.session_state.auto_sync = not disable_refresh
+
     st.caption(f"Veritabanı: {st.session_state.db_url}")
     st.caption(f"Bağlantı: {st.session_state.connection_status}")
 
@@ -544,9 +592,9 @@ apply_theme_css(st.session_state.theme_mode)
 
 
 # ==============================================================================
-# 5. ÜST BAŞLIK VE SAĞ PENCERE TÜBİTAK 2204-A MODÜLÜ
+# 5. ÜST BAŞLIK VE SAĞ PENCERE RENKLİ TÜBİTAK LOGOSU
 # ==============================================================================
-top_left, top_right = st.columns([3.4, 1.1])
+top_left, top_right = st.columns([3.5, 1.15])
 
 with top_left:
     st.markdown(
@@ -563,29 +611,41 @@ with top_left:
 with top_right:
     if os.path.exists("tubitak_logo.png"):
         st.markdown('<div class="sn-tubitak-box">', unsafe_allow_html=True)
-        st.image("tubitak_logo.png", use_container_width=True)
+        st.image("tubitak_logo.png", width=78)
         st.markdown(
             """
-            <div style="font-weight:800; color:#7c3aed; font-size:0.92rem; margin-top:6px;">TÜBİTAK 2204-A</div>
-            <div class="sn-muted">Lise Öğrencileri Araştırma Projeleri Modülü</div>
+            <div style="font-weight:800; color:#1b365d; font-size:0.92rem; margin-top:4px;">TÜBİTAK 2204-A</div>
+            <div class="sn-muted">Lise Öğrencileri Araştırma Projeleri</div>
             </div>
             """,
             unsafe_allow_html=True,
         )
     else:
         st.markdown(
-            """
+            f"""
             <div class="sn-tubitak-box">
-                <div style="display:inline-block; background:#7c3aed; color:#ffffff; font-weight:800;
-                            padding:6px 12px; border-radius:10px; font-size:0.9rem; letter-spacing:0.5px;">
-                    TÜBİTAK 2204-A
-                </div>
-                <div style="font-weight:700; margin-top:8px; font-size:0.95rem;">2204-A Araştırma Modülü</div>
-                <div class="sn-muted" style="margin-top:4px;">Canlı EKG & Frekans Eşleştirme Prototipi</div>
+                <div style="display:flex; justify-content:center;">{TUBITAK_COLOR_LOGO_SVG}</div>
+                <div style="font-weight:800; color:#1b365d; font-size:0.92rem; margin-top:4px;">TÜBİTAK 2204-A</div>
+                <div class="sn-muted">Lise Öğrencileri Araştırma Projeleri</div>
             </div>
             """,
             unsafe_allow_html=True,
         )
+
+
+# ==============================================================================
+# ORTAK CANLI SİNYAL VE METRİK HESAPLAMA
+# ==============================================================================
+active_payload = st.session_state.last_payload or {}
+samples = parse_samples(active_payload.get("samples"))
+fs_raw = active_payload.get("fs", 100.0)
+try:
+    fs = float(fs_raw) if fs_raw is not None and float(fs_raw) > 0 else 100.0
+except (ValueError, TypeError):
+    fs = 100.0
+
+metrics = analyze_ecg_signal(samples, sampling_rate_hz=fs)
+signal_to_plot = metrics["filtered"] if len(metrics["filtered"]) > 0 else samples
 
 
 # ==============================================================================
@@ -596,9 +656,14 @@ if menu_page == "Analiz":
 
     with col_ctrl:
         st.markdown('<div class="sn-card">', unsafe_allow_html=True)
-        st.markdown("### Grup Bağlantısı & Otomasyon")
+        st.markdown("### Denek Akışı & Grup Bağlantısı")
         st.markdown(
-            '<p class="sn-muted">ESP32\'nin Wi-Fi üzerinden yazacağı ortak <b>Grup Kimliği</b> ile canlı veri çekilir.</p>',
+            '<p class="sn-muted">Sıradaki denek için canlı EKG ölçümünü takip edin; <b>Deneği Bitir</b> ile sonucu kaydedip sonraki deneğe geçin.</p>',
+            unsafe_allow_html=True,
+        )
+
+        st.markdown(
+            f'<div class="sn-badge">AKTİF DENEK: DENEK {st.session_state.subject_index}</div>',
             unsafe_allow_html=True,
         )
 
@@ -626,7 +691,7 @@ if menu_page == "Analiz":
             st.session_state.auto_sync = st.toggle(
                 "Otomatik Canlı",
                 value=st.session_state.auto_sync,
-                help="Kapatıldığında mevcut son veri ekranda korunarak otomatik yenileme durur; açıldığında kaldığı yerden devam eder.",
+                help="Kapatıldığında mevcut son veri ekranda korunarak otomatik yenileme durur.",
             )
 
         st.session_state.poll_interval = st.slider(
@@ -665,13 +730,14 @@ if menu_page == "Analiz":
             if age_sec > STALE_DATA_SECONDS:
                 stale_warning = f"<br><span style='color:#b45309; font-weight:700;'>Uyarı: Son canlı veri {int(age_sec)} sn önce alındı.</span>"
 
-        sync_state_text = "Aktif (Otomatik güncelleniyor)" if st.session_state.auto_sync else "Duraklatıldı (Mevcut veri korunuyor)"
+        sync_state_text = "Aktif (Otomatik güncelleniyor)" if st.session_state.auto_sync else "Kapalı (Mevcut veri yerinde duruyor)"
 
         st.markdown(
             f"""
             <div style="margin-top:10px; font-size:0.85rem;">
+                <b>Sıradaki Denek:</b> Denek {st.session_state.subject_index}<br>
                 <b>Hedef Yol:</b> <code>/gruplar/{st.session_state.group_id}</code><br>
-                <b>Otomatik Akış:</b> {sync_state_text}<br>
+                <b>Yenileme Durumu:</b> {sync_state_text}<br>
                 <b>Bağlantı Durumu:</b> {st.session_state.connection_status}<br>
                 <b>Son Güncelleme:</b> {st.session_state.last_fetch_time or "Henüz yok"}
                 {stale_warning}
@@ -683,42 +749,10 @@ if menu_page == "Analiz":
 
     with col_ecg:
         st.markdown('<div class="sn-card">', unsafe_allow_html=True)
-        st.markdown("### Canlı EKG İzleme Ekranı")
-
-        active_payload = st.session_state.last_payload or {}
-        samples = parse_samples(active_payload.get("samples"))
-        fs_raw = active_payload.get("fs", 100.0)
-        try:
-            fs = float(fs_raw) if fs_raw is not None and float(fs_raw) > 0 else 100.0
-        except (ValueError, TypeError):
-            fs = 100.0
-
-        metrics = analyze_ecg_signal(samples, sampling_rate_hz=fs)
-        signal_to_plot = metrics["filtered"] if len(metrics["filtered"]) > 0 else samples
+        st.markdown(f"### Canlı EKG İzleme Ekranı — Denek {st.session_state.subject_index}")
 
         if len(signal_to_plot) > 0:
-            record_history_snapshot(st.session_state.group_id, metrics, stimulus_label)
-            t_axis = np.arange(len(signal_to_plot)) / fs
-            fig = go.Figure()
-            fig.add_trace(
-                go.Scatter(
-                    x=t_axis,
-                    y=signal_to_plot,
-                    mode="lines",
-                    name="EKG Sinyali",
-                    line=dict(color="#00e640", width=2.4),
-                )
-            )
-            fig.update_layout(
-                height=310,
-                margin=dict(l=12, r=12, t=24, b=12),
-                paper_bgcolor="#07150a",
-                plot_bgcolor="#07150a",
-                font=dict(color="#b9f6ca"),
-                xaxis=dict(title="Zaman (s)", gridcolor="rgba(0, 230, 64, 0.14)"),
-                yaxis=dict(title="Genlik (ADC / mV)", gridcolor="rgba(0, 230, 64, 0.14)"),
-                showlegend=False,
-            )
+            fig = build_ecg_figure(signal_to_plot, fs=fs, height=310)
             st.plotly_chart(fig, use_container_width=True)
             if not metrics["is_valid"]:
                 st.warning(f"Sinyal Kalitesi Uyarısı: {metrics['quality']}. Elektrot temasını ve bağlantıyı kontrol edin.")
@@ -727,6 +761,27 @@ if menu_page == "Analiz":
                 f"`/gruplar/{st.session_state.group_id}` yolunda henüz örneklenmiş (`samples`) EKG verisi görünmüyor. "
                 "ESP32 cihazı Wi-Fi üzerinden veri gönderdiğinde yeşil EKG izi burada otomatik olarak çizilecektir."
             )
+
+        finish_col, info_col = st.columns([1.4, 2.6])
+        with finish_col:
+            finish_clicked = st.button(
+                f"Denek {st.session_state.subject_index}'i Bitir ve Sonraki Deneğe Geç",
+                type="primary",
+                use_container_width=True,
+                disabled=len(signal_to_plot) == 0,
+            )
+        with info_col:
+            st.caption(
+                "Bu butona bastığınızda canlı EKG izleme ekranındaki son sonuç "
+                f"Denek {st.session_state.subject_index} için kaydedilir ve sistem Denek {st.session_state.subject_index + 1}'e geçer."
+            )
+
+        if finish_clicked and len(signal_to_plot) > 0:
+            finished_num = st.session_state.subject_index
+            complete_subject_measurement(finished_num, metrics, stimulus_label)
+            st.toast(f"Denek {finished_num} kaydedildi. Şimdi Denek {st.session_state.subject_index} ölçümüne geçildi.")
+            st.rerun()
+
         st.markdown("</div>", unsafe_allow_html=True)
 
     m1, m2, m3, m4 = st.columns(4)
@@ -740,7 +795,7 @@ if menu_page == "Analiz":
     st.markdown(
         f"""
         <div class="sn-card" style="margin-top:14px;">
-            <span class="sn-badge">FREKANS ÖNERİ MOTORU</span>
+            <span class="sn-badge">FREKANS ÖNERİ MOTORU — DENEK {st.session_state.subject_index}</span>
             <h3 style="margin:4px 0;">{pl['title']}</h3>
             <p class="sn-muted" style="margin-bottom:10px;">
                 <b>Sinyal Durumu:</b> {metrics['state_label']} (Kalite: {metrics['quality']}) — {pl['desc']}
@@ -783,39 +838,82 @@ if menu_page == "Analiz":
         st.rerun()
 
 elif menu_page == "Geçmiş / Raporlar":
-    st.markdown('<div class="sn-card">', unsafe_allow_html=True)
-    st.markdown("### Ölçüm Geçmişi ve Oturum Raporu")
-    st.markdown(
-        '<p class="sn-muted">Geçerli sinyal kalitesine sahip canlı ölçümler zaman damgası, grup kimliği, görsel uyaran aşaması '
-        "ve hesaplanan BPM, SDNN, RMSSD ile frekans önerileriyle birlikte oturum boyunca kaydedilir.</p>",
-        unsafe_allow_html=True,
-    )
-    if st.session_state.history_records:
-        df_hist = pd.DataFrame(st.session_state.history_records)
-        st.dataframe(df_hist, use_container_width=True)
-        csv_bytes = df_hist.to_csv(index=False).encode("utf-8")
-        c_dl, c_clr = st.columns([1.5, 1.5])
-        with c_dl:
-            st.download_button(
-                "Raporu CSV Olarak İndir",
-                data=csv_bytes,
-                file_name=f"spektral_nabiz_{st.session_state.group_id}.csv",
-                mime="text/csv",
+    rep_left, rep_right = st.columns([1.85, 1.35])
+
+    with rep_left:
+        st.markdown('<div class="sn-card">', unsafe_allow_html=True)
+        st.markdown("### Denek Bazlı Geçmiş Raporlar (Denek 1, Denek 2, Denek 3...)")
+        st.markdown(
+            '<p class="sn-muted">Analiz ekranında <b>Deneği Bitir</b> butonuyla aktarılan canlı EKG sonuçları '
+            "denek bazında gruplanarak <b>Denek</b>, <b>Uyaran</b>, <b>BPM</b>, <b>SDNN (ms)</b>, <b>RMSSD (ms)</b>, "
+            "<b>Önerilen Frekans</b>, <b>Durum</b> ve <b>Sinyal Kalitesi</b> bilgileriyle listelenir.</p>",
+            unsafe_allow_html=True,
+        )
+
+        if st.session_state.subject_records:
+            df_subj = pd.DataFrame(st.session_state.subject_records)
+
+            for rec in st.session_state.subject_records:
+                st.markdown(
+                    f"""
+                    <div class="sn-team-item">
+                        <b>{rec["Denek"]}</b> — <b>Uyaran:</b> {rec["Uyaran"]} |
+                        <b>Önerilen Frekans:</b> {rec["Önerilen Frekans"]} |
+                        <b>Durum:</b> {rec["Durum"]}<br>
+                        <span class="sn-muted">
+                            BPM: <b>{rec["BPM"]}</b> • SDNN: <b>{rec["SDNN (ms)"]} ms</b> •
+                            RMSSD: <b>{rec["RMSSD (ms)"]} ms</b> • Sinyal Kalitesi: <b>{rec["Sinyal Kalitesi"]}</b>
+                        </span>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+            st.dataframe(df_subj, use_container_width=True)
+            csv_bytes = df_subj.to_csv(index=False).encode("utf-8")
+            c_dl, c_clr = st.columns([1.5, 1.5])
+            with c_dl:
+                st.download_button(
+                    "Denek Raporlarını CSV Olarak İndir",
+                    data=csv_bytes,
+                    file_name=f"spektral_nabiz_denekler_{st.session_state.group_id}.csv",
+                    mime="text/csv",
+                )
+            with c_clr:
+                if st.button("Tüm Denek Kayıtlarını Sıfırla"):
+                    st.session_state.subject_records = []
+                    st.session_state.subject_index = 1
+                    st.rerun()
+        else:
+            st.info(
+                "Henüz tamamlanmış denek kaydı bulunmuyor. Analiz sekmesinde canlı EKG verisi geldiğinde "
+                "<b>Denek 1'i Bitir ve Sonraki Deneğe Geç</b> butonuna basarak ilk kaydı oluşturabilirsiniz."
             )
-        with c_clr:
-            if st.button("Geçmiş Kayıtlarını Temizle"):
-                st.session_state.history_records = []
-                st.rerun()
-    else:
-        st.info("Henüz kaydedilmiş ölçüm kaydı bulunmuyor. Analiz ekranında geçerli canlı veri geldiğinde kayıtlar burada birikir.")
-    st.markdown("</div>", unsafe_allow_html=True)
+        st.markdown("</div>", unsafe_allow_html=True)
+
+    with rep_right:
+        st.markdown('<div class="sn-card">', unsafe_allow_html=True)
+        st.markdown("### Canlı EKG İzleme Ekranı (Son Görünüm)")
+        st.markdown(
+            '<p class="sn-muted">Rapor inceleme sırasında canlı EKG sinyalinin en son görsel hali burada yer alır.</p>',
+            unsafe_allow_html=True,
+        )
+        if len(signal_to_plot) > 0:
+            st.plotly_chart(build_ecg_figure(signal_to_plot, fs=fs, height=270), use_container_width=True)
+            st.caption(
+                f"Son Metrikler — BPM: {metrics['bpm']:.1f} | SDNN: {metrics['sdnn_ms']:.1f} ms | "
+                f"RMSSD: {metrics['rmssd_ms']:.1f} ms | Önerilen: {metrics['recommended_hz']} Hz"
+            )
+        else:
+            st.info("Henüz görüntülenecek canlı EKG sinyali bulunmuyor.")
+        st.markdown("</div>", unsafe_allow_html=True)
 
 elif menu_page == "Donanım & Ön İşleme":
     st.markdown('<div class="sn-card">', unsafe_allow_html=True)
     st.markdown("### ESP32, EKG Sensörü, OLED Hat ve Sinyal Ön İşleme Mimarisi")
     st.markdown(
         """
-        * **Donanım Katmanı ve Bağlantı Düzeni:** Sistemin temelinde Wi-Fi bağlantılı **ESP32** mikrodenetleyici, biyopotansiyel ölçüm sağlayan **EKG sensör modülü** ve yerel durum/bildirim sunan **I2C OLED ekran** bulunur. Kart üzerindeki tüm `GND` pinleri ortak toprak hattına bağlıdır; `VCC` hattı için `3V3` beslemesi, I2C hattı için ise `SDA` (`GPIO 21`) ve `SCL` (`GPIO 22`) pinleri kullanılır. Lehimli ve sabitlenmiş bağlantılar, hareket kaynaklı parazitleri ve temassızlık riskini en aza indirmek üzere düzenlenir.
+        * **Donanım Katmanı ve Bağlantı Düzeni:** Sistemin temelinde Wi-Fi bağlantılı **ESP32** mikrodenetleyici, biyopotansiyel ölçüm sağlayan **EKG sensör modülü** ve yerel durum/bildirim sunan **I2C OLED ekran** bulunur. Kart üzerindeki tüm `GND` pinleri ortak toprak hattına bağlıdır; `VCC` hattı için `3U3` (`3.3V`) beslemesi breadboard üzerinden ortak hat olarak dağıtılır, I2C hattı için ise `SDA` (`D21`) ve `SCL` (`D22`) pinleri kullanılır. Lehimli ve sabitlenmiş bağlantılar, hareket kaynaklı parazitleri ve temassızlık riskini en aza indirmek üzere düzenlenir.
         * **Bulut Veri Aktarımı ve Grup İzolasyonu:** ESP32 tarafından toplanan örnek dizisi (`samples`) ve örnekleme frekansı (`fs`), doğrudan `https://spektral-nabiz-default-rtdb.europe-west1.firebasedatabase.app/gruplar/<grup_id>.json` uç noktasına aktarılır. Farklı deney oturumları, katılımcılar veya jüri sunum masaları ayrı `grup_id` düğümleri üzerinden izole edilerek veri karışması önlenir.
         * **Sinyal Kalitesi Doğrulama ve Ön İşleme Hattı:** Analiz motoru önce örnek sayısını, sinyal varyansını ve ADC doygunluk sınırlarını (`0`–`4095` aralığındaki takılmaları) denetleyerek elektrot temassızlığı veya hatalı sensör verisini tespit eder. Geçerli sinyallerde ortalama (`DC`) bileşeni çıkarılır, kayan pencere yumuşatma filtresi uygulanır, R-tepesi (`R-peak`) adayları belirlenir ve ardışık atım aralıklarından (`RR intervals`) **BPM**, **SDNN (ms)** ve **RMSSD (ms)** parametreleri hesaplanır.
         """
