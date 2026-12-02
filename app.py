@@ -201,7 +201,7 @@ def apply_theme_css(theme_mode: str) -> None:
         text_muted = "#9ca3af"
         mono_stroke = "#d1d5db"
         border_purple = "#8b5cf6"
-        shadow_css = "0 8px 24px rgba(139, 92, 246, 0.28)"
+        shadow_css = "0 10px 28px rgba(139, 92, 246, 0.34), 0 0 0 1px rgba(139, 92, 246, 0.28)"
     else:
         bg_main = "#ffffff"
         card_bg = "#ffffff"
@@ -209,7 +209,7 @@ def apply_theme_css(theme_mode: str) -> None:
         text_muted = "#4b5563"
         mono_stroke = "#374151"
         border_purple = "#7c3aed"
-        shadow_css = "0 8px 22px rgba(124, 58, 237, 0.16)"
+        shadow_css = "0 10px 24px rgba(124, 58, 237, 0.20), 0 0 0 1px rgba(124, 58, 237, 0.16)"
 
     st.markdown(
         f"""
@@ -308,15 +308,18 @@ def apply_theme_css(theme_mode: str) -> None:
                 line-height: 1.15;
                 white-space: nowrap;
             }}
-            [data-testid="stVerticalBlockBorderWrapper"],
-            div[data-testid="stVerticalBlockBorderWrapper"] > div {{
-                background-color: {card_bg};
-            }}
             [data-testid="stVerticalBlockBorderWrapper"] {{
+                background-color: {card_bg} !important;
                 border: 1.5px solid {border_purple} !important;
                 border-radius: 16px !important;
-                padding: 14px 16px !important;
+                padding: 16px 18px !important;
                 box-shadow: {shadow_css} !important;
+            }}
+            [data-testid="stVerticalBlockBorderWrapper"] > div,
+            [data-testid="stVerticalBlockBorderWrapper"] > div > [data-testid="stVerticalBlock"] {{
+                background-color: transparent !important;
+                border-color: transparent !important;
+                box-shadow: none !important;
             }}
             .sn-card {{
                 background-color: {card_bg};
@@ -1021,7 +1024,6 @@ if menu_page == "Analiz":
                 st.toast(f"Denek {finished_num} kaydedildi. Şimdi Denek {st.session_state.subject_index} ölçümüne geçildi.")
                 st.rerun()
 
-        # Kırmızı çizili duygu kutusu ve altındaki frekans önerisi, sağ sütundaki EKG kartının altına kaydırıldı
         if len(signal_to_plot) > 0:
             rec_hz = int(metrics["recommended_hz"])
             pl = FREQUENCY_PLAYLISTS[rec_hz]
