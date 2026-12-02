@@ -200,8 +200,8 @@ def apply_theme_css(theme_mode: str) -> None:
         text_main = "#f3f4f6"
         text_muted = "#9ca3af"
         mono_stroke = "#d1d5db"
-        border_purple = "#8b5cf6"
-        shadow_css = "0 10px 28px rgba(139, 92, 246, 0.34), 0 0 0 1px rgba(139, 92, 246, 0.28)"
+        border_purple = "#9333ea"
+        shadow_css = "0 0 0 1.5px rgba(147, 51, 234, 0.55), 0 10px 28px rgba(147, 51, 234, 0.42)"
     else:
         bg_main = "#ffffff"
         card_bg = "#ffffff"
@@ -209,7 +209,7 @@ def apply_theme_css(theme_mode: str) -> None:
         text_muted = "#4b5563"
         mono_stroke = "#374151"
         border_purple = "#7c3aed"
-        shadow_css = "0 10px 24px rgba(124, 58, 237, 0.20), 0 0 0 1px rgba(124, 58, 237, 0.16)"
+        shadow_css = "0 0 0 1.5px rgba(124, 58, 237, 0.35), 0 10px 24px rgba(124, 58, 237, 0.22)"
 
     st.markdown(
         f"""
@@ -310,14 +310,16 @@ def apply_theme_css(theme_mode: str) -> None:
             }}
             [data-testid="stVerticalBlockBorderWrapper"] {{
                 background-color: {card_bg} !important;
-                border: 1.5px solid {border_purple} !important;
+                border: 2px solid {border_purple} !important;
+                border-color: {border_purple} !important;
                 border-radius: 16px !important;
                 padding: 16px 18px !important;
                 box-shadow: {shadow_css} !important;
             }}
             [data-testid="stVerticalBlockBorderWrapper"] > div,
             [data-testid="stVerticalBlockBorderWrapper"] > div > [data-testid="stVerticalBlock"] {{
-                background-color: transparent !important;
+                background-color: {card_bg} !important;
+                border: none !important;
                 border-color: transparent !important;
                 box-shadow: none !important;
             }}
