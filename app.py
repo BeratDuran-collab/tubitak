@@ -191,7 +191,7 @@ if "subject_records" not in st.session_state:
 
 
 # ==============================================================================
-# 2. TASARIM (%75 GÖRÜNÜM UYUMLU, YUVARLATILMIŞ KARTLAR, YUVARLAK LOGO.PNG)
+# 2. TASARIM (%75 GÖRÜNÜM UYUMLU, TÜM KUTULAR AYNI MOR ÇERÇEVE VE GÖLGE)
 # ==============================================================================
 def apply_theme_css(theme_mode: str) -> None:
     if theme_mode == "Koyu":
@@ -227,7 +227,7 @@ def apply_theme_css(theme_mode: str) -> None:
             }}
             [data-testid="stSidebar"] {{
                 background-color: {card_bg};
-                border-right: 1.5px solid rgba(124, 58, 237, 0.25);
+                border-right: 1.5px solid {border_purple};
             }}
             .sn-round-logo {{
                 width: 60px;
@@ -272,7 +272,8 @@ def apply_theme_css(theme_mode: str) -> None:
             }}
             .sn-banner-card {{
                 background-color: {card_bg};
-                border: 1.5px solid {border_purple};
+                border: 2px solid {border_purple};
+                border-color: {border_purple};
                 border-radius: 16px;
                 padding: 15px 22px;
                 box-shadow: {shadow_css};
@@ -325,7 +326,8 @@ def apply_theme_css(theme_mode: str) -> None:
             }}
             .sn-card {{
                 background-color: {card_bg};
-                border: 1.5px solid {border_purple};
+                border: 2px solid {border_purple};
+                border-color: {border_purple};
                 border-radius: 16px;
                 padding: 18px 20px;
                 box-shadow: {shadow_css};
@@ -333,7 +335,8 @@ def apply_theme_css(theme_mode: str) -> None:
             }}
             .sn-emotion-card {{
                 background-color: {card_bg};
-                border: 1.5px solid {border_purple};
+                border: 2px solid {border_purple};
+                border-color: {border_purple};
                 border-radius: 16px;
                 padding: 16px 20px;
                 box-shadow: {shadow_css};
@@ -353,8 +356,9 @@ def apply_theme_css(theme_mode: str) -> None:
             }}
             .sn-badge {{
                 display: inline-block;
-                background: rgba(124, 58, 237, 0.14);
-                border: 1px solid {border_purple};
+                background: rgba(147, 51, 234, 0.16);
+                border: 1.5px solid {border_purple};
+                border-color: {border_purple};
                 color: {border_purple};
                 font-weight: 700;
                 font-size: 0.78rem;
@@ -363,8 +367,9 @@ def apply_theme_css(theme_mode: str) -> None:
                 margin-bottom: 8px;
             }}
             .sn-team-item {{
-                background: rgba(124, 58, 237, 0.06);
-                border: 1px solid rgba(139, 92, 246, 0.35);
+                background: rgba(147, 51, 234, 0.08);
+                border: 1.5px solid {border_purple};
+                border-color: {border_purple};
                 border-radius: 12px;
                 padding: 10px 14px;
                 margin-bottom: 8px;
@@ -372,7 +377,8 @@ def apply_theme_css(theme_mode: str) -> None:
             }}
             .sn-footer-box {{
                 background: {card_bg};
-                border: 1.5px solid {border_purple};
+                border: 2px solid {border_purple};
+                border-color: {border_purple};
                 border-radius: 16px;
                 padding: 20px 24px;
                 box-shadow: {shadow_css};
@@ -385,24 +391,26 @@ def apply_theme_css(theme_mode: str) -> None:
                 text-align: center;
                 margin-top: 14px;
                 padding-top: 12px;
-                border-top: 1px dashed rgba(139, 92, 246, 0.4);
+                border-top: 1.5px dashed {border_purple};
             }}
             [data-testid="stMetric"], .stPlotlyChart {{
-                border: 1.5px solid {border_purple};
-                border-radius: 16px;
-                padding: 10px 14px;
-                box-shadow: {shadow_css};
-                background-color: {card_bg};
+                border: 2px solid {border_purple} !important;
+                border-color: {border_purple} !important;
+                border-radius: 16px !important;
+                padding: 10px 14px !important;
+                box-shadow: {shadow_css} !important;
+                background-color: {card_bg} !important;
                 overflow: hidden;
             }}
             .stButton > button {{
                 border-radius: 12px;
-                border: 1.5px solid rgba(139, 92, 246, 0.45);
+                border: 1.5px solid {border_purple} !important;
+                border-color: {border_purple} !important;
                 font-weight: 600;
             }}
             .stButton > button[kind="primary"] {{
-                background-color: {border_purple};
-                border-color: {border_purple};
+                background-color: {border_purple} !important;
+                border-color: {border_purple} !important;
                 color: #ffffff;
             }}
         </style>
@@ -1049,7 +1057,7 @@ if menu_page == "Analiz":
                     <p class="sn-muted" style="margin-bottom:10px;">
                         <b>Sinyal Durumu:</b> {metrics['state_label']} (Kalite: {metrics['quality']}) — {pl['desc']}
                     </p>
-                    <a href="{pl['url']}" target="_blank" style="color:#8b5cf6; font-weight:700; text-decoration:none;">
+                    <a href="{pl['url']}" target="_blank" style="color:#9333ea; font-weight:700; text-decoration:none;">
                         YouTube {rec_hz} Hz Çalma Listesini Aç
                     </a>
                 </div>
@@ -1072,7 +1080,7 @@ if menu_page == "Analiz":
     st.markdown(
         f"""
         <div class="sn-footer-box">
-            <div style="font-weight:800; color:#8b5cf6; font-size:1.05rem; margin-bottom:6px;">
+            <div style="font-weight:800; color:#9333ea; font-size:1.05rem; margin-bottom:6px;">
                 TÜBİTAK 2204-A Bilgilendirme, Proje Ekibi ve Prototip Notu
             </div>
             <p class="sn-muted" style="margin-bottom:12px;">
