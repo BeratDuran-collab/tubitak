@@ -1,0 +1,58 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>
+body{font-family:system-ui;background:transparent;color:inherit;margin:0}
+.orb{width:62px;height:62px;position:relative;display:grid;place-items:center;flex:none}
+.core{width:25px;height:25px;border-radius:50%;display:grid;place-items:center;background:#7c3aed;color:white;font-weight:900;z-index:2;box-shadow:0 0 18px #a855f7}
+.ring{position:absolute;inset:7px;border:2px solid #a855f7;border-radius:50%;box-shadow:0 0 9px #9333ea}
+.r1{animation:spin1 5s linear infinite}
+.r2{inset:1px 13px;border-color:#c084fc;transform:rotateX(65deg);animation:spin2 3.8s linear infinite}
+.r3{inset:13px 1px;border-color:#7c3aed;transform:rotateY(65deg);animation:spin3 4.5s linear infinite}
+@keyframes spin1{to{transform:rotate(360deg)}}
+@keyframes spin2{to{transform:rotateX(65deg) rotate(360deg)}}
+@keyframes spin3{to{transform:rotateY(65deg) rotate(-360deg)}}
+.wrap{display:flex;align-items:center;gap:14px;padding:12px;border:1px solid #9333ea;border-radius:16px}
+button{background:#7c3aed;color:white;border:0;border-radius:12px;padding:12px 18px;font-weight:700;cursor:pointer}
+.wave{display:flex;gap:4px;align-items:center;height:42px}
+.wave i{display:block;width:4px;height:12px;border-radius:8px;background:#a855f7;animation:w 1s infinite ease-in-out}
+.wave i:nth-child(2){animation-delay:.1s}.wave i:nth-child(3){animation-delay:.2s}.wave i:nth-child(4){animation-delay:.3s}.wave i:nth-child(5){animation-delay:.4s}
+@keyframes w{50%{height:38px;opacity:.55}}
+small{opacity:.8}
+</style></head><body>
+<div class="wrap">
+ <div class="orb" aria-label="Zeta animasyonu"><span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span><span class="core">Z</span></div>
+ <button id="start">Mikrofonu etkinleştir</button>
+ <div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div><small id="status">Beklemede</small>
+</div>
+<script>
+const statusEl=document.getElementById('status'),btn=document.getElementById('start');
+function send(type,data){window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:setComponentValue',value:{type,...data}},'*')}
+function ready(){window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:componentReady',apiVersion:1},'*')}
+window.addEventListener('message',e=>{if(e.data?.type==='streamlit:render'){window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:setFrameHeight',height:78},'*')}});
+let audioCtx, analyser, clapCount=0,lastClap=0,armed=false,recognition;
+btn.onclick=async()=>{
+ try{
+  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+  const source=audioCtx.createMediaStreamSource(stream);analyser=audioCtx.createAnalyser();analyser.fftSize=512;source.connect(analyser);
+  armed=true;statusEl.textContent='Dinliyorum — iki alkış bekleniyor';btn.textContent='Mikrofon açık';
+  const data=new Uint8Array(analyser.frequencyBinCount);
+  function detect(){if(!armed)return;analyser.getByteTimeDomainData(data);let sum=0;for(const v of data){const d=(v-128)/128;sum+=d*d;}const rms=Math.sqrt(sum/data.length);const now=Date.now();
+   if(rms>.22&&now-lastClap>250){if(now-lastClap<1100)clapCount++;else clapCount=1;lastClap=now;if(clapCount>=2){clapCount=0;startSpeech();}}
+   requestAnimationFrame(detect)}
+  detect();
+ }catch(e){statusEl.textContent='Mikrofon izni verilmedi veya desteklenmiyor.'}
+};
+function startSpeech(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){statusEl.textContent='Bu tarayıcı konuşma tanımayı desteklemiyor. Chrome/Edge deneyin.';return}
+ recognition=new SR();recognition.lang='tr-TR';recognition.continuous=false;recognition.interimResults=false;
+ statusEl.textContent='Uyandırma sözcüğünü ve komutu söyleyin';
+ recognition.onresult=e=>{const phrase=e.results[0][0].transcript.toLowerCase();statusEl.textContent='Algılandı: '+phrase;
+  if(phrase.includes('zeta')){const command=phrase.replace(/zeta/g,'').replace(/[.,!?]/g,'').trim();if(command)send('command',{command});else statusEl.textContent='Komut bekleniyor.'}
+ };
+ recognition.onerror=()=>statusEl.textContent='Ses tanıma hatası; tekrar deneyin.';
+ recognition.onend=()=>{if(armed)statusEl.textContent='İki alkış bekleniyor';};
+ recognition.start();
+}
+ready();
+</script></body></html>
