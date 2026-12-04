@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--silver:#dfe3e8;--mid:#929aa5;--dark:#070809}
+*{box-sizing:border-box} body{margin:0;background:transparent;color:#e7e9ed;font-family:Inter,Manrope,Arial,sans-serif}
+.panel{position:relative;min-height:690px;width:100%;overflow:hidden;border:1px solid #555c66;border-radius:9px;
+background:radial-gradient(ellipse at 50% 38%,#343941 0%,#171a1f 28%,#0a0b0d 67%,#050607 100%);
+box-shadow:inset 0 1px 0 #ffffff20,inset 0 -35px 70px #000a,0 18px 55px #0009;padding:24px 22px 22px}
+.panel:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.28;background:repeating-linear-gradient(112deg,transparent 0 3px,#fff 4px,transparent 5px 8px);mask-image:linear-gradient(120deg,#000,transparent 45%,#000)}
+.topline{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center;text-transform:uppercase;letter-spacing:.24em;font-size:10px;color:#aeb5bf}
+.live{display:flex;align-items:center;gap:8px}.dot{width:6px;height:6px;border-radius:50%;background:#7d858f;box-shadow:0 0 8px #cdd3dc}
+.stage{position:relative;height:490px;display:grid;place-items:center;margin:3px auto 0;max-width:760px}
+.halo{position:absolute;width:min(72vw,530px);aspect-ratio:1;border-radius:50%;border:1px solid #c3cad333;box-shadow:0 0 70px #dce3f00c,inset 0 0 50px #dce3f00c}
+.logo{position:relative;width:min(65vw,440px);height:min(65vw,440px);object-fit:contain;z-index:2;filter:grayscale(1) saturate(.1) contrast(1.18) brightness(1.12);mix-blend-mode:screen;opacity:.94;animation:coreBreath 6s ease-in-out infinite}
+@keyframes coreBreath{0%,100%{filter:grayscale(1) saturate(.1) contrast(1.15) brightness(1.02);transform:scale(.985)}50%{filter:grayscale(1) saturate(.1) contrast(1.25) brightness(1.28);transform:scale(1.015)}}
+.orbit{position:absolute;left:50%;top:50%;width:min(78vw,560px);height:190px;border:2px solid #d8dfe8a6;border-radius:50%;transform:translate(-50%,-50%) rotate(-24deg);box-shadow:0 0 8px #e8edf866,inset 0 0 9px #dce2eb55;z-index:3;pointer-events:none}
+.orbit:before{content:"";position:absolute;inset:7px 2px;border:1px solid #9da6b4a6;border-radius:50%;filter:drop-shadow(0 0 5px #e9edf8)}
+.orbit.a{animation:orbitA 13s linear infinite}.orbit.b{width:min(48vw,340px);height:420px;transform:translate(-50%,-50%) rotate(28deg);border-color:#b8c0cb99;animation:orbitB 17s linear infinite}
+.orbit.c{width:min(66vw,470px);height:260px;transform:translate(-50%,-50%) rotate(68deg);border-style:dashed;border-color:#eef2f566;animation:orbitC 21s linear infinite}
+@keyframes orbitA{to{transform:translate(-50%,-50%) rotate(336deg)}}@keyframes orbitB{to{transform:translate(-50%,-50%) rotate(388deg)}}@keyframes orbitC{to{transform:translate(-50%,-50%) rotate(-292deg)}}
+.spark{position:absolute;width:5px;height:5px;border-radius:50%;background:#fff;box-shadow:0 0 8px 3px #e8edf8,0 0 25px 8px #b9c5d7;z-index:4;animation:twinkle 2.4s ease-in-out infinite}
+.s1{top:14%;left:48%}.s2{top:48%;right:10%;animation-delay:.7s}.s3{bottom:15%;left:21%;animation-delay:1.2s}.s4{top:28%;right:22%;animation-delay:1.7s}
+@keyframes twinkle{0%,100%{opacity:.25;transform:scale(.55)}50%{opacity:1;transform:scale(1.5)}}
+.energy{position:absolute;inset:8%;border-radius:50%;z-index:4;pointer-events:none;opacity:0;background:radial-gradient(circle,transparent 45%,#f3f6ff22 57%,transparent 70%);transform:scale(.8)}
+.panel.talking .energy{animation:energy .85s ease-out infinite}
+@keyframes energy{0%{opacity:.8;transform:scale(.82)}100%{opacity:0;transform:scale(1.22)}}
+.brand{position:relative;z-index:5;text-align:center;margin-top:-12px;font-family:'Times New Roman',serif;font-size:35px;font-style:italic;font-weight:400;letter-spacing:.27em;color:#e5e9ee;text-shadow:0 0 12px #e4e9f055}
+.subtitle{text-align:center;color:#858e9a;font-size:9px;letter-spacing:.35em;margin-top:6px;position:relative;z-index:5}
+.controls{position:relative;z-index:6;display:flex;align-items:center;justify-content:center;gap:12px;margin:22px auto 13px;flex-wrap:wrap}
+button{border:1px solid #c7ced8;background:linear-gradient(145deg,#e4e8ed,#7c8490);color:#080a0c;padding:12px 22px;border-radius:3px;letter-spacing:.1em;text-transform:uppercase;font-size:10px;font-weight:700;cursor:pointer;box-shadow:0 5px 18px #0008}
+button:hover{background:linear-gradient(145deg,#fff,#aeb6c1)}button:disabled{opacity:.5;cursor:default}
+.state{font-size:11px;color:#c4cbd4;letter-spacing:.035em;min-width:200px;text-align:center}
+.meter{position:relative;z-index:5;height:54px;display:flex;align-items:center;justify-content:center;gap:4px;margin:6px auto 0;max-width:490px;border-top:1px solid #ffffff14;padding-top:10px}
+.meter i{display:block;width:3px;height:5px;border-radius:2px;background:linear-gradient(#f5f7fa,#7c8795);opacity:.48;transform:scaleY(.35);transition:transform .055s linear,opacity .055s linear;box-shadow:0 0 7px #dfe6f033}
+.panel.active .meter i{opacity:.95}.hint{text-align:center;color:#717985;font-size:9px;letter-spacing:.13em;margin-top:5px;position:relative;z-index:5}
+@media(max-width:600px){.panel{min-height:610px;padding:17px 12px}.stage{height:420px}.logo{width:min(78vw,360px);height:min(78vw,360px)}.brand{font-size:29px}.orbit{height:150px}.orbit.b{height:330px}}
+</style></head><body>
+<div class="panel" id="panel">
+ <div class="topline"><span>ZETA / NEURAL INTERFACE</span><span class="live"><i class="dot"></i><span id="mode">STANDBY</span></span></div>
+ <div class="stage">
+  <div class="halo"></div><div class="orbit a"></div><div class="orbit b"></div><div class="orbit c"></div>
+  <span class="spark s1"></span><span class="spark s2"></span><span class="spark s3"></span><span class="spark s4"></span>
+  <div class="energy"></div><img class="logo" src="logo.png" alt="Zeta metalik logo">
+ </div>
+ <div class="brand">Zeta</div><div class="subtitle">VOICE · INTELLIGENCE · INTERFACE</div>
+ <div class="controls"><button id="start">Mikrofonu etkinleştir</button><div class="state" id="status">Mikrofon beklemede</div></div>
+ <div class="meter" id="meter" aria-label="Canlı ses seviyesi"></div>
+ <div class="hint">İKİ HAFİF ALKIŞ · “ZETA” · KOMUTUNU SÖYLE</div>
+</div>
+<script>
+const panel=document.getElementById('panel'),statusEl=document.getElementById('status'),mode=document.getElementById('mode'),btn=document.getElementById('start'),meter=document.getElementById('meter');
+for(let i=0;i<64;i++){const b=document.createElement('i');meter.appendChild(b)}
+function send(data){window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:setComponentValue',value:data},'*')}
+function ready(){window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:componentReady',apiVersion:1},'*')}
+window.addEventListener('message',e=>{if(e.data?.type==='streamlit:render'){window.parent.postMessage({isStreamlitMessage:true,type:'streamlit:setFrameHeight',height:760},'*')}});
+let ctx,analyser,stream,armed=false,lastImpulse=0,firstClap=0,clapCount=0,recognition=null,recognizing=false,raf=0,noiseFloor=.003, speechMode=false;
+const bars=[...meter.children],timeData=new Uint8Array(1024),freqData=new Uint8Array(512);
+function setStatus(s,m='LISTENING'){statusEl.textContent=s;mode.textContent=m}
+function renderMeter(level){const scaled=Math.min(1,level*8);bars.forEach((b,i)=>{const wave=Math.abs(Math.sin(i*.38+performance.now()*.003));const h=2+scaled*34*wave;b.style.transform=`scaleY(${h/20})`;b.style.opacity=String(.25+scaled*.75)})}
+function beginRecognition(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){setStatus('Konuşma tanıma bu tarayıcıda desteklenmiyor. Chrome/Edge kullan.','UNSUPPORTED');return}
+ if(recognizing)return;
+ recognition=new SR();recognition.lang='tr-TR';recognition.continuous=false;recognition.interimResults=true;recognition.maxAlternatives=3;recognizing=true;speechMode=true;
+ setStatus('“Zeta” de ve ardından komutunu söyle','VOICE');
+ recognition.onresult=e=>{
+  let phrase='';for(let i=e.resultIndex;i<e.results.length;i++)phrase+=e.results[i][0].transcript;
+  phrase=phrase.toLocaleLowerCase('tr-TR').trim();
+  if(phrase){setStatus('Duyulan: '+phrase,'HEARING')}
+  if(e.results[e.results.length-1].isFinal){
+   if(phrase.includes('zeta')){
+    const command=phrase.replace(/zeta/gi,'').replace(/[.,!?]/g,'').trim();
+    if(command){send({command,heard:phrase});setStatus('Komut alındı','COMMAND')}
+    else {setStatus('Zeta algılandı — şimdi komutunu söyle','COMMAND');speechMode='command';setTimeout(()=>{recognizing=false;beginRecognition()},350)}
+   }else if(speechMode==='command'){send({command:phrase,heard:phrase});setStatus('Komut alındı','COMMAND')}
+   else {setStatus('“Zeta” kelimesi algılanmadı; tekrar dene','RETRY')}
+  }
+ };
+ recognition.onerror=e=>{recognizing=false;setStatus('Konuşma tanıma: '+e.error,'VOICE ERROR')};
+ recognition.onend=()=>{recognizing=false;if(armed&&speechMode&&mode.textContent==='VOICE')setStatus('Tekrar “Zeta” de','READY')};
+ try{recognition.start()}catch(e){recognizing=false;setStatus('Ses tanıma başlatılamadı: '+e.message,'ERROR')}
+}
+function detectLoop(){
+ if(!armed)return;
+ analyser.getByteTimeDomainData(timeData);analyser.getByteFrequencyData(freqData);
+ let sum=0,peak=0;for(let i=0;i<timeData.length;i++){let x=(timeData[i]-128)/128;sum+=x*x;peak=Math.max(peak,Math.abs(x))}
+ const rms=Math.sqrt(sum/timeData.length);let high=0,total=0;
+ for(let i=0;i<freqData.length;i++){total+=freqData[i];if(i>Math.floor(freqData.length*.16))high+=freqData[i]}
+ const highRatio=total?high/total:0;renderMeter(rms);
+ const now=performance.now();
+ const threshold=Math.max(.018,noiseFloor*3.2);
+ const transient=peak>Math.max(.09,threshold*3.0)&&rms>threshold*.72&&highRatio>.24;
+ if(rms<threshold*1.6)noiseFloor=noiseFloor*.985+rms*.015;
+ if(transient&&now-lastImpulse>180){
+  lastImpulse=now;
+  if(now-firstClap<1350){clapCount++;}else{clapCount=1;firstClap=now}
+  setStatus(clapCount===1?'İlk alkış algılandı — bir tane daha':'İki alkış algılandı — konuş','CLAP');
+  if(clapCount>=2){clapCount=0;firstClap=0;panel.classList.add('active');beginRecognition()}
+ }
+ raf=requestAnimationFrame(detectLoop);
+}
+btn.onclick=async()=>{
+ try{
+  if(armed){armed=false;speechMode=false;if(recognition){try{recognition.stop()}catch(e){}}if(stream)stream.getTracks().forEach(t=>t.stop());cancelAnimationFrame(raf);btn.textContent='Mikrofonu etkinleştir';panel.classList.remove('active','talking');setStatus('Mikrofon kapatıldı','STANDBY');return}
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+  ctx=new(window.AudioContext||window.webkitAudioContext)();await ctx.resume();
+  analyser=ctx.createAnalyser();analyser.fftSize=2048;analyser.smoothingTimeConstant=.12;
+  ctx.createMediaStreamSource(stream).connect(analyser);
+  armed=true;btn.textContent='Mikrofonu kapat';panel.classList.add('active');setStatus('Mikrofon açık — iki hafif alkış bekleniyor','MIC ON');detectLoop();
+ }catch(e){setStatus('Mikrofon açılamadı: '+e.message,'MIC ERROR')}
+};
+ready();
+</script></body></html>
